@@ -104,7 +104,7 @@ export default function Radio({ portal }) {
   return <div className="radio-page">
     <header className="radio-header">
       <a href="/" className="radio-brand">{portal.name}</a>
-      <nav aria-label="Radio"><a href="#programacion">Programación</a><a href="#programas">Programas</a><a href="#locutores">Locutores</a></nav>
+      <nav aria-label="Radio"><a href="#programacion">Programación</a><a href="#programas">Programas</a><a href="#locutores">Locutores</a><a href="/impresos">Impresos</a></nav>
       <a href="/admin">Acceso privado</a>
     </header>
     <main className="radio-content">

@@ -48,6 +48,8 @@ services:
       RADIO_ICECAST_STATUS_URL: ${RADIO_ICECAST_STATUS_URL:-}
       RADIO_ICECAST_STREAM_URL: ${RADIO_ICECAST_STREAM_URL:-}
       RADIO_ICECAST_MOUNT: ${RADIO_ICECAST_MOUNT:-}
+    volumes:
+      - media_data:/var/lib/sitreradio/media
     pull_policy: never
     depends_on:
       migrate:
@@ -72,3 +74,4 @@ services:
 
 volumes:
   postgres_data:
+  media_data:

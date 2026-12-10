@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './style.css'
 import Panel from './Panel.jsx'
 import Radio from './Radio.jsx'
+import Printing from './Printing.jsx'
 import { api } from './api.js'
 
 const resetToken = new URLSearchParams(location.hash.slice(1)).get('reset')
@@ -164,7 +165,7 @@ function App() {
   }, [])
   return location.pathname === '/admin'
     ? <Access portal={portal} setPortal={setPortal} />
-    : <Radio portal={portal} />
+    : location.pathname === '/impresos' ? <Printing portal={portal} /> : <Radio portal={portal} />
 }
 
 createRoot(document.getElementById('root')).render(<App />)

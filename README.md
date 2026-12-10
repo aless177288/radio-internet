@@ -60,6 +60,14 @@ El reproductor funciona sin configurar estadísticas. Para una estación que use
 
 En el panel selecciona `Icecast` como proveedor. El estado se verifica únicamente cuando el servicio reporta la fuente configurada. El panel muestra conexiones simultáneas y pico cuando la API devuelve esos campos. Un cero reportado se muestra como cero. Las métricas ausentes figuran como «No disponible». Icecast no se usa para estimar oyentes únicos. Si el proveedor actual expone otra API, su integración requiere confirmar el contrato de esa API.
 
+## Módulo de impresos
+
+Abre `/impresos` para ver el catálogo, el portafolio y el contacto directo. En **Administración → Impresos**, personaliza el nombre y contacto del negocio, edita sus categorías y servicios, y crea proyectos con fotografías. La migración incluye los servicios de ejemplo aprobados como borradores. Publica la categoría y el servicio para que aparezcan en el catálogo. Un servicio sin categoría puede publicarse por sí solo.
+
+Cada archivo admite JPEG, PNG o WebP estático, hasta 8 MB y 20 megapíxeles. Se valida el tipo real, se guarda una copia WebP optimizada sin metadatos de origen y se requiere texto alternativo al asociarla. Las imágenes del portafolio pueden reordenarse desde el editor. El servidor solo entrega imágenes al público mientras alguna referencia publicada las haga visibles. Las cargas sin referencia quedan privadas.
+
+La base guarda los metadatos y el volumen `media_data` guarda los archivos. Para conservar un catálogo restaurable, respalda PostgreSQL y el volumen de imágenes en la misma operación. Conserva ambos volúmenes durante las actualizaciones.
+
 ## Comprobaciones
 
 ```sh
@@ -80,7 +88,7 @@ docker compose down
 docker compose up --build --wait
 ```
 
-El volumen de PostgreSQL se conserva con `docker compose down`. La opción `-v` eliminaría los datos. Las variables de inicialización de PostgreSQL se aplican cuando se crea un volumen vacío. Para cambiar la contraseña de una base existente, actualiza el rol de PostgreSQL y la configuración de la aplicación.
+Los volúmenes de PostgreSQL y de imágenes se conservan con `docker compose down`. La opción `-v` eliminaría los datos. Las variables de inicialización de PostgreSQL se aplican cuando se crea un volumen vacío. Para cambiar la contraseña de una base existente, actualiza el rol de PostgreSQL y la configuración de la aplicación.
 
 ## Estructura
 

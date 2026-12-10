@@ -1,0 +1,40 @@
+.printing-page {
+  max-width: 78rem;
+  margin: auto;
+  padding: 0 clamp(.85rem, 3vw, 2rem) 3rem;
+}
+
+.printing-content { max-width: none; margin: 1.5rem 0 0; padding: 0; }
+
+.printing-hero {
+  overflow-wrap: anywhere;
+  border: 1px solid #584669;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at right top, #553779, transparent 70%), #21182f;
+  padding: clamp(1.2rem, 5vw, 3rem);
+}
+
+.printing-hero nav, .printing-filters, .printing-contact div { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
+.printing-hero nav { margin-top: 1rem; }
+.printing-hero p, .printing-card p, .printing-project p { white-space: pre-line; line-height: 1.55; }
+.printing-section { margin-top: 2rem; }
+.printing-section h2 { font-size: clamp(1.4rem, 4vw, 2.1rem); margin-bottom: .7rem; }
+.printing-filters button { color: #f5f2fa; background: #211a2d; }
+.printing-filters button[aria-pressed=true] { color: #15111e; background: #e0f478; }
+.printing-card-grid, .printing-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,16rem),1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.printing-card, .printing-project { background: #21192d; border: 1px solid #40374d; border-radius: .75rem; overflow: hidden; }
+.printing-card > div, .printing-project { padding: 1rem; }
+.printing-project { margin-top: .75rem; }
+.printing-card h3, .printing-project h3 { margin: 0; overflow-wrap: anywhere; }
+.printing-card img, .printing-gallery img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+.printing-gallery img { border-radius: .45rem; }
+.printing-gallery a:focus-visible { outline: 2px solid #e0f478; outline-offset: 3px; }
+.printing-contact { padding: 1rem; border-left: 3px solid #e0f478; background: #21192d; overflow-wrap: anywhere; }
+.printing-contact h2 { margin-top: 0; }
+.printing-image-row { display: grid; grid-template-columns: 5rem minmax(0,1fr); gap: .75rem; padding-top: .8rem; }
+.printing-image-row img { width: 100%; aspect-ratio: 1; border-radius: .3rem; object-fit: cover; }
