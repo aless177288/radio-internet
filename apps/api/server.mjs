@@ -30,7 +30,7 @@ app.get('/health/live', async () => ({ status: 'ok' }))
 app.get('/health/ready', async (request, reply) => {
   try {
     const { rows } = await db.query('SELECT name FROM schema_migrations ORDER BY id DESC LIMIT 1')
-    if (rows[0]?.name === '1765411200000_authentication') return { status: 'ready' }
+    if (rows[0]?.name === '1765497600000_portal_settings') return { status: 'ready' }
     request.log.warn('Expected database migration is missing')
   } catch (error) {
     request.log.warn({ code: error.code }, 'Database readiness check failed')

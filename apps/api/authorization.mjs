@@ -43,6 +43,40 @@ export function enableAuthorization(app, pool, guard) {
     })
   }
 
+  async function portalSettings(db) {
+    const { rows: [settings] } = await db.query(
+      'SELECT name,description,contact_email AS "contactEmail",timezone FROM app_settings WHERE singleton'
+    )
+    return settings
+  }
+
+  app.get('/api/v1/portal', async () => portalSettings(pool))
+  app.get(admin + '/configuracion', { preHandler: guard('settings.manage') }, async () => portalSettings(pool))
+  app.put(admin + '/configuracion', {
+    preHandler: guard('settings.manage'),
+    schema: { body: fields({
+      name: { ...name, maxLength: 120 },
+      description: { type: 'string', maxLength: 500 },
+      contactEmail: { anyOf: [emailSchema, { const: '' }] },
+      timezone: { type: 'string', minLength: 1, maxLength: 80 },
+    }) },
+  }, async req => updateSecurity(req, 'settings.manage', async (db, actor) => {
+    const { name: portalName, description, contactEmail, timezone } = req.body
+    let canonicalZone
+    try {
+      canonicalZone = new Intl.DateTimeFormat('es-MX', { timeZone: timezone }).resolvedOptions().timeZone
+    } catch {
+      throw failure(400, 'Introduce una zona horaria válida, como America/Monterrey.')
+    }
+    if (/^[+-]/.test(canonicalZone)) throw failure(400, 'Usa una zona horaria IANA, como America/Monterrey.')
+    const { rows: [settings] } = await db.query(`
+      UPDATE app_settings SET name=$1,description=$2,contact_email=$3,timezone=$4
+      WHERE singleton RETURNING name,description,contact_email AS "contactEmail",timezone
+    `, [portalName.trim(), description.trim(), normalizeEmail(contactEmail), canonicalZone])
+    await audit(db, actor, 'settings.updated')
+    return settings
+  }))
+
   app.get(admin + '/usuarios', { preHandler: guard('users.read'), schema: page }, async req =>
     (await pool.query(`SELECT ${userColumns} FROM users ORDER BY created_at,id LIMIT $1 OFFSET $2`,
       [req.query.limit, req.query.offset])).rows)
@@ -155,7 +189,11 @@ export function enableAuthorization(app, pool, guard) {
 
   app.get(admin + '/auditoria', { preHandler: guard('audit.read'), schema: page }, async req =>
     (await pool.query(`
-      SELECT id,actor_id,action,target_id,details,created_at FROM audit_logs
-      ORDER BY created_at DESC,id DESC LIMIT $1 OFFSET $2
+      SELECT log.id,log.actor_id,u.name AS actor_name,log.action,log.target_id,
+             COALESCE(target_user.name,target_role.name) AS target_name,log.details,log.created_at
+      FROM audit_logs log LEFT JOIN users u ON u.id=log.actor_id
+      LEFT JOIN users target_user ON target_user.id=log.target_id
+      LEFT JOIN roles target_role ON target_role.id=log.target_id
+      ORDER BY log.created_at DESC,log.id DESC LIMIT $1 OFFSET $2
     `, [req.query.limit, req.query.offset])).rows)
 }

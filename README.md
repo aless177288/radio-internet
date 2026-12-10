@@ -29,7 +29,7 @@ printf '%s\n' "$sitreradio_password" | docker compose exec -T api node bootstrap
 unset sitreradio_password
 ```
 
-Sustituye el correo y el nombre por los tuyos. El comando solo funciona antes de crear el primer usuario. Luego abre [Acceso privado](http://localhost:3005/admin). Desde esa pantalla puedes iniciar y cerrar sesión, activar TOTP por clave manual y guardar los códigos de recuperación. La gestión de usuarios y roles está disponible por API.
+Sustituye el correo y el nombre por los tuyos. El comando solo funciona antes de crear el primer usuario. Luego abre [Acceso privado](http://localhost:3005/admin). Desde esa pantalla puedes iniciar y cerrar sesión, activar TOTP por clave manual y guardar los códigos de recuperación. El panel muestra el correo que identifica tu cuenta. Los superadministradores pueden crear y editar usuarios, asignar roles, editar permisos, consultar auditoría y cambiar la identidad general, el contacto público y la zona horaria del portal. Los administradores pueden consultar usuarios. El correo de contacto público se configura por separado del correo de acceso.
 
 ## Configuración de acceso
 

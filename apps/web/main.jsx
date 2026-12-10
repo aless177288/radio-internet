@@ -1,22 +1,19 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import Panel from './Panel.jsx'
+import { api } from './api.js'
 
 const resetToken = new URLSearchParams(location.hash.slice(1)).get('reset')
 if (resetToken && location.pathname === '/admin') history.replaceState(null, '', '/admin')
 
-async function request(path, data, csrfToken) {
-  const response = await fetch('/api/v1/auth/' + path, data === undefined ? {} : {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(csrfToken && { 'X-CSRF-Token': csrfToken }) },
-    body: JSON.stringify(data),
-  })
-  const result = response.status === 204 ? null : await response.json().catch(() => null)
-  if (!response.ok) throw Object.assign(new Error(result?.message || 'El servicio no está disponible.'), { status: response.status })
-  return result
+const fallbackPortal = { name:'SitreRadio', description:'', contactEmail:'', timezone:'America/Monterrey' }
+
+function request(path, data, csrfToken) {
+  return api('auth/' + path, { method:data === undefined ? 'GET' : 'POST', data, csrfToken })
 }
 
-function Access() {
+function Access({ portal, setPortal }) {
   const [session, setSession] = useState(null)
   const [view, setView] = useState(resetToken ? 'reset' : 'loading')
   const [error, setError] = useState('')
@@ -26,7 +23,7 @@ function Access() {
   const [setup, setSetup] = useState(null)
   const [codes, setCodes] = useState([])
 
-  async function loadSession() {
+  const loadSession = useCallback(async () => {
     try {
       setSession(await request('session'))
       setView('account')
@@ -35,9 +32,9 @@ function Access() {
       setView('login')
       if (problem.status !== 401) setError(problem.message)
     }
-  }
+  }, [])
 
-  useEffect(() => { if (!resetToken) void loadSession() }, [])
+  useEffect(() => { if (!resetToken) void loadSession() }, [loadSession])
 
   function go(next) {
     setError('')
@@ -114,9 +111,25 @@ function Access() {
     name="code" autoComplete="one-time-code" minLength="6" maxLength="40" required /></label>
   const account = view === 'account' && session
 
+  if (account) return <Panel session={session} refreshSession={loadSession} logout={logout} busy={busy} portal={portal} setPortal={setPortal}>
+      <h2>Verificación en dos pasos</h2>
+      {setup && <p>Agrega esta clave a tu aplicación autenticadora para {portal.name} y confirma con el código generado.<br /><code>{setup.secret}</code></p>}
+      {codes.length > 0 && <section><p>Guarda estos códigos de recuperación. Cada uno se puede usar una vez.</p>
+        <ul>{codes.map(code => <li key={code}><code>{code}</code></li>)}</ul>
+        <button className="text-button" onClick={() => setCodes([])}>Ocultar códigos</button>
+      </section>}
+      <form className="panel-form" onSubmit={submit}>
+        {password()}
+        {(setup || session.user.twoFactor) && factorCode}
+        <button disabled={busy}>{session.user.twoFactor ? 'Desactivar verificación' : setup ? 'Confirmar código' : 'Configurar verificación'}</button>
+      </form>
+    {error && <p role="alert">{error}</p>}
+    {message && <p role="status">{message}</p>}
+  </Panel>
+
   return <main className="access">
-    <a href="/">SitreRadio</a>
-    <h1>{account ? 'Mi cuenta' : 'Acceso privado'}</h1>
+    <a href="/">{portal.name}</a>
+    <h1>Acceso privado</h1>
     {view === 'loading' && <p role="status">Comprobando sesión…</p>}
     {view === 'login' && <>
       <form onSubmit={submit}>
@@ -136,28 +149,24 @@ function Access() {
       <button className="text-button" disabled={busy} onClick={() => go('login')}>Volver al acceso</button>
     </>}
     {view === 'reset' && <form onSubmit={submit}>{password(false)}<button disabled={busy}>Guardar contraseña</button></form>}
-    {account && <>
-      <p>Sesión iniciada como <strong>{session.user.name}</strong>.</p>
-      <button className="text-button" disabled={busy} onClick={logout}>Cerrar sesión</button>
-      <h2>Verificación en dos pasos</h2>
-      {setup && <p>Agrega esta clave a tu aplicación autenticadora para SitreRadio y confirma con el código generado.<br /><code>{setup.secret}</code></p>}
-      {codes.length > 0 && <section><p>Guarda estos códigos de recuperación. Cada uno se puede usar una vez.</p>
-        <ul>{codes.map(code => <li key={code}><code>{code}</code></li>)}</ul>
-        <button className="text-button" onClick={() => setCodes([])}>Ocultar códigos</button>
-      </section>}
-      <form onSubmit={submit}>
-        {password()}
-        {(setup || session.user.twoFactor) && factorCode}
-        <button disabled={busy}>{session.user.twoFactor ? 'Desactivar verificación' : setup ? 'Confirmar código' : 'Configurar verificación'}</button>
-      </form>
-    </>}
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
   </main>
 }
 
-function Portal() {
-  return <main><h1>SitreRadio</h1><p>Portal en preparación.</p><a href="/admin">Acceso privado</a></main>
+function App() {
+  const [portal, setPortal] = useState(fallbackPortal)
+  useEffect(() => {
+    const controller = new AbortController()
+    api('portal', { signal:controller.signal }).then(setPortal).catch(() => {})
+    return () => controller.abort()
+  }, [])
+  return location.pathname === '/admin'
+    ? <Access portal={portal} setPortal={setPortal} />
+    : <main><h1>{portal.name}</h1><p>{portal.description || 'Portal en preparación.'}</p>
+      {portal.contactEmail && <p><a href={'mailto:' + encodeURIComponent(portal.contactEmail).replace('%40','@')}>{portal.contactEmail}</a></p>}
+      <a href="/admin">Acceso privado</a>
+    </main>
 }
 
-createRoot(document.getElementById('root')).render(location.pathname === '/admin' ? <Access /> : <Portal />)
+createRoot(document.getElementById('root')).render(<App />)
