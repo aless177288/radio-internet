@@ -56,7 +56,7 @@ export default function Printing({ portal }) {
   return <div className="printing-page">
     <header className="radio-header">
       <a href="/" className="radio-brand">{portal.name}</a>
-      <nav aria-label="Portal"><a href="/radio">Radio</a><a href="/impresos" aria-current="page">Impresos</a></nav>
+      <nav aria-label="Portal"><a href="/radio">Radio</a><a href="/impresos" aria-current="page">Impresos</a><a href="/ciclismo">Ciclismo</a></nav>
       <a href="/admin">Acceso privado</a>
     </header>
     <main className="printing-content">

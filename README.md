@@ -68,6 +68,14 @@ Cada archivo admite JPEG, PNG o WebP estático, hasta 8 MB y 20 megapíxeles. Se
 
 La base guarda los metadatos y el volumen `media_data` guarda los archivos. Para conservar un catálogo restaurable, respalda PostgreSQL y el volumen de imágenes en la misma operación. Conserva ambos volúmenes durante las actualizaciones.
 
+## Módulo de ciclismo
+
+En **Administración → Ciclismo**, crea un paseo con fecha y hora en la zona del portal, punto y dirección de reunión, y correo o teléfono del organizador. Puedes agregar coordenadas, destino, distancia, dificultad, enlace HTTPS a la ruta, archivo GPX, cartel y galería. El paseo se guarda como borrador hasta publicarlo. `/ciclismo` y las fichas públicas muestran únicamente paseos publicados con hora de inicio futura.
+
+El GPX admite hasta 1 MB, 10,000 puntos y 100 tramos. Se valida el XML y se genera una descarga con los segmentos y coordenadas. Las fotografías y las rutas usan el volumen compartido de medios. Los enlaces a archivos de paseos ocultos, eliminados o cuya fecha ya pasó pierden el acceso público, salvo cuando el mismo archivo pertenece a otro paseo visible.
+
+El mapa interactivo puede mostrar el punto de reunión y el trazado con los datos disponibles. Para añadir un mapa base, configura `CYCLING_TILE_URL` como plantilla pública HTTPS con `{z}`, `{x}` y `{y}`, y `CYCLING_TILE_ATTRIBUTION` con la atribución en texto requerida por el proveedor. El vínculo al servicio externo y los datos escritos del paseo siguen disponibles aunque las teselas no carguen.
+
 ## Comprobaciones
 
 ```sh

@@ -1,5 +1,5 @@
 import { access } from './auth.mjs'
-import { diskMedia, maxImageBytes } from './media.mjs'
+import { maxImageBytes } from './media.mjs'
 import { audit, emailSchema, failure, fields, normalizeEmail, transaction, uuid } from './security.mjs'
 
 const publicRoot = '/api/v1/impresos'
@@ -103,8 +103,7 @@ async function syncVisibility(db) {
   `)
 }
 
-export async function enablePrinting(app,pool,guard) {
-  const storage = await diskMedia(pool)
+export async function enablePrinting(app,pool,guard,storage) {
   const manage = guard('printing.manage')
   function write(req,action,work,{ publish = false, media = false } = {}) {
     return transaction(pool,async db => {
@@ -134,13 +133,6 @@ export async function enablePrinting(app,pool,guard) {
     }
     return result
   }))
-  app.get('/api/v1/media/:id',{ schema:id },async (req,reply) => {
-    const { rows:[asset] } = await pool.query(`
-      SELECT storage_key,mime_type FROM media_assets WHERE id=$1 AND visibility='public'
-    `,[req.params.id])
-    return storage.send(asset,reply)
-  })
-
   app.get(adminRoot + '/contacto',{ preHandler:manage },async () => profile(pool))
   app.put(adminRoot + '/contacto',{ preHandler:manage,schema:{ body:fields({
     name,description:text(3000),contactEmail:{anyOf:[emailSchema,{const:''}]},

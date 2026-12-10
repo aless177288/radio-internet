@@ -36,5 +36,5 @@
 .printing-gallery a:focus-visible { outline: 2px solid #e0f478; outline-offset: 3px; }
 .printing-contact { padding: 1rem; border-left: 3px solid #e0f478; background: #21192d; overflow-wrap: anywhere; }
 .printing-contact h2 { margin-top: 0; }
-.printing-image-row { display: grid; grid-template-columns: 5rem minmax(0,1fr); gap: .75rem; padding-top: .8rem; }
-.printing-image-row img { width: 100%; aspect-ratio: 1; border-radius: .3rem; object-fit: cover; }
+.media-image-row { display: grid; grid-template-columns: 5rem minmax(0,1fr); gap: .75rem; padding-top: .8rem; }
+.media-image-row img { width: 100%; aspect-ratio: 1; border-radius: .3rem; object-fit: cover; }

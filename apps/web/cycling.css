@@ -1,0 +1,47 @@
+.cycling-page {
+  max-width: 78rem;
+  margin: auto;
+  padding: 0 clamp(.85rem, 3vw, 2rem) 3rem;
+}
+.cycling-content { max-width: none; margin: 1.5rem 0 0; padding: 0; }
+.cycling-hero {
+  margin: .85rem 0 1.25rem;
+  border: 1px solid #554568;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at right top, #42386a, transparent 70%), #21182f;
+  padding: clamp(1.2rem, 5vw, 2.5rem);
+  overflow-wrap: anywhere;
+}
+.cycling-hero h1 { font-size: clamp(2rem, 8vw, 4.5rem); line-height: 1.07; }
+.cycling-detail:has(img) { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); align-items: start; gap: 1.5rem; }
+.cycling-detail img { width: 100%; max-height: 32rem; object-fit: contain; border-radius: .6rem; }
+.cycling-detail p { white-space: pre-line; line-height: 1.55; }
+.cycling-grid, .cycling-gallery { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,18rem),1fr)); gap: 1rem; }
+.cycling-card { overflow: hidden; background: #21192d; border: 1px solid #40374d; border-radius: .75rem; }
+.cycling-card img, .cycling-gallery img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+.cycling-card > div { padding: 1rem; }
+.cycling-card h2 { margin: 0; overflow-wrap: anywhere; }
+.cycling-facts { display: grid; grid-template-columns: minmax(0,8rem) minmax(0,1fr); gap: .5rem 1rem; margin-bottom: 0; }
+.cycling-facts dt { color: #c7bdd3; }
+.cycling-facts dd { margin: 0; overflow-wrap: anywhere; }
+.cycling-section { margin-top: 1.5rem; }
+.cycling-section h2 { font-size: clamp(1.35rem, 4vw, 2rem); margin: 0 0 .8rem; }
+.cycling-links, .cycling-file { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: center; margin-top: .5rem; }
+.cycling-contact { padding: 1rem; border-left: 3px solid #e0f478; background: #21192d; overflow-wrap: anywhere; }
+.cycling-gallery img { border-radius: .65rem; }
+.cycling-map { margin: 0; }
+.cycling-map-surface {
+  height: clamp(15rem,45vw,26rem);
+  border-radius: .7rem;
+  z-index: 0;
+  background: repeating-linear-gradient(0deg,transparent 0 27px,#ded6e9 28px 29px),
+              repeating-linear-gradient(90deg,#f7f3fa 0 27px,#ded6e9 28px 29px);
+}
+.cycling-map figcaption { margin-top: .5rem; color: #c7bdd3; }
+.cycling-editor fieldset { display: grid; gap: .85rem; }
+.cycling-fields { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr)); }
+.cycling-fields label[for="cycling-difficulty"] { grid-column: 1 / -1; }
+.cycling-fields select { grid-column: 1 / -1; }
+@media(max-width:42rem) {
+  .cycling-detail:has(img) { grid-template-columns: minmax(0,1fr); }
+}

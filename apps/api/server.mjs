@@ -2,6 +2,8 @@ import Fastify from 'fastify'
 import pg from 'pg'
 import { enableAuth } from './auth.mjs'
 import { enableAuthorization } from './authorization.mjs'
+import { enableCycling } from './cycling.mjs'
+import { diskMedia, enablePublicMedia } from './media.mjs'
 import { enablePrinting } from './printing.mjs'
 import { enableRadio } from './radio.mjs'
 import { databaseConfig } from './db.mjs'
@@ -28,13 +30,16 @@ app.setErrorHandler((error, request, reply) => {
 const guard = await enableAuth(app, db)
 enableAuthorization(app, db, guard)
 enableRadio(app, db, guard)
-await enablePrinting(app, db, guard)
+const storage = await diskMedia(db)
+enablePublicMedia(app, db, storage)
+await enablePrinting(app, db, guard, storage)
+await enableCycling(app, db, guard, storage)
 
 app.get('/health/live', async () => ({ status: 'ok' }))
 app.get('/health/ready', async (request, reply) => {
   try {
     const { rows } = await db.query('SELECT name FROM schema_migrations ORDER BY id DESC LIMIT 1')
-    if (rows[0]?.name === '1765670400000_printing') return { status: 'ready' }
+    if (rows[0]?.name === '1765756800000_cycling') return { status: 'ready' }
     request.log.warn('Expected database migration is missing')
   } catch (error) {
     request.log.warn({ code: error.code }, 'Database readiness check failed')

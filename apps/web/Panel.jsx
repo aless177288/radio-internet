@@ -4,6 +4,7 @@ import './panel.css'
 import { Content, Status, useAction, useResource } from './panel-resource.jsx'
 import RadioAdmin from './RadioAdmin.jsx'
 import PrintingAdmin from './PrintingAdmin.jsx'
+import CyclingAdmin from './CyclingAdmin.jsx'
 
 const labels = {
   'users.read':'Consultar usuarios', 'users.manage':'Gestionar usuarios', 'roles.manage':'Gestionar roles',
@@ -30,11 +31,14 @@ const actions = {
   'printing.servicios.publication':'Publicación de servicio actualizada',
   'printing.portafolio.created':'Proyecto creado', 'printing.portafolio.updated':'Proyecto actualizado',
   'printing.portafolio.publication':'Publicación de proyecto actualizada',
+  'cycling.media.uploaded':'Archivo de ciclismo cargado',
+  'cycling.event.created':'Paseo creado', 'cycling.event.updated':'Paseo actualizado',
+  'cycling.event.publication':'Publicación de paseo actualizada', 'cycling.event.deleted':'Paseo eliminado',
   'roles.created':'Rol creado', 'roles.permissions.updated':'Permisos actualizados', 'settings.updated':'Configuración actualizada',
 }
 const pageSize = 25
 const sections = [
-  { id:'account', name:'Mi cuenta' }, { id:'radio', name:'Radio', grants:['radio.manage','radio.metrics.read'] }, { id:'printing', name:'Impresos', grant:'printing.manage' }, { id:'users', name:'Usuarios', grant:'users.read' },
+  { id:'account', name:'Mi cuenta' }, { id:'radio', name:'Radio', grants:['radio.manage','radio.metrics.read'] }, { id:'printing', name:'Impresos', grant:'printing.manage' }, { id:'cycling', name:'Ciclismo', grant:'cycling.manage' }, { id:'users', name:'Usuarios', grant:'users.read' },
   { id:'roles', name:'Roles y permisos', grant:'roles.manage' },
   { id:'audit', name:'Auditoría', grant:'audit.read' },
   { id:'settings', name:'Configuración', grant:'settings.manage' },
@@ -292,6 +296,7 @@ export default function Panel({ session, refreshSession, logout, busy, children,
         </>}
         {active === 'radio' && <RadioAdmin request={request} permissions={session.permissions} />}
         {active === 'printing' && <PrintingAdmin request={request} permissions={session.permissions} />}
+        {active === 'cycling' && <CyclingAdmin request={request} permissions={session.permissions} />}
         {active === 'users' && <Users request={request} session={session} refreshSession={refreshSession} />}
         {active === 'roles' && <Roles request={request} refreshSession={refreshSession} />}
         {active === 'audit' && <Audit request={request} timezone={portal.timezone} />}

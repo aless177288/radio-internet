@@ -1,71 +1,12 @@
 import React, { useState } from 'react'
 import { Content,Status,useAction,useResource } from './panel-resource.jsx'
+import ImagePicker from './MediaImages.jsx'
 
 const prefix = 'admin/impresos/'
 const tabs = [
   ['categorias','Categorías','categoría'],['servicios','Servicios','servicio'],
   ['portafolio','Portafolio','proyecto'],['contacto','Contacto directo',''],
 ]
-const preview = id => '/api/v1/admin/impresos/media/' + id
-
-function ImagePicker({ request, images, change, multiple, updateBusy }) {
-  const [state,setState] = useState({})
-  const limit = multiple ? 20 : 1
-
-  async function upload(event) {
-    const file = event.target.files[0]
-    event.target.value = ''
-    if (!file) return
-    if (file.size > 8 * 1024 * 1024) {
-      setState({ error:'La imagen debe pesar como máximo 8 MB.' })
-      return
-    }
-    updateBusy(true)
-    setState({ busy:true })
-    try {
-      const params = new URLSearchParams({ filename:file.name })
-      const result = await request(prefix + 'media?' + params,{ method:'POST',file })
-      change(multiple ? [...images,{ id:result.id,alt:'' }] : [{ id:result.id,alt:'' }])
-      setState({})
-    } catch (error) {
-      setState({ error:error.message })
-    } finally { updateBusy(false) }
-  }
-
-  function move(index, by) {
-    const next = [...images]
-    ;[next[index],next[index + by]] = [next[index + by],next[index]]
-    change(next)
-  }
-
-  return <fieldset disabled={state.busy} className="printing-image-editor">
-    <legend>{multiple ? 'Fotos del proyecto' : 'Imagen del servicio'}</legend>
-    {(images.length < limit || !multiple) && <label>{images.length && !multiple ? 'Reemplazar imagen' : 'Subir imagen'}
-      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} />
-    </label>}
-    {state.busy && <p role="status">Cargando imagen…</p>}
-    <Status state={state} />
-    {images.map((image,index) => <div className="printing-image-row" key={image.id}>
-      <img src={preview(image.id)} alt={image.alt || 'Vista previa'} />
-      <div>
-        <label>{multiple ? 'Descripción de la foto ' + (index + 1) : 'Descripción de la imagen'}
-          <input value={image.alt} maxLength="250" required onChange={event => change(images.map(item =>
-            item.id === image.id ? { ...item,alt:event.target.value } : item))}
-          />
-        </label>
-        <div className="row-actions">
-          {multiple && <>
-            <button className="secondary" type="button" disabled={index === 0}
-              aria-label={'Subir foto ' + (index + 1) + ' de posición'} onClick={() => move(index,-1)}>↑</button>
-            <button className="secondary" type="button" disabled={index === images.length - 1}
-              aria-label={'Bajar foto ' + (index + 1) + ' de posición'} onClick={() => move(index,1)}>↓</button>
-          </>}
-          <button className="secondary" type="button" onClick={() => change(images.filter(item => item.id !== image.id))}>Quitar</button>
-        </div>
-      </div>
-    </div>)}
-  </fieldset>
-}
 
 function ItemForm({ kind,item,request,finish }) {
   const service = kind === 'servicios'
@@ -90,7 +31,9 @@ function ItemForm({ kind,item,request,finish }) {
     <label>Descripción<textarea name="description" defaultValue={item.description} rows="3" maxLength="3000" /></label>
     <label>Orden<input name="sortOrder" type="number" min="0" max="100000" defaultValue={item.sortOrder ?? 0} required /></label>
     {service && <CategorySelect item={item} request={request} />}
-    {(service || portfolio) && <ImagePicker request={request} images={images} change={setImages} multiple={portfolio} updateBusy={setUploading} />}
+    {(service || portfolio) && <ImagePicker request={request} endpoint={prefix + 'media'} images={images} change={setImages}
+      multiple={portfolio} updateBusy={setUploading} legend={portfolio ? 'Fotos del proyecto' : 'Imagen del servicio'}
+      altLabel={portfolio ? 'Descripción de la foto' : 'Descripción de la imagen'} />}
     <button disabled={state.busy || uploading}>Guardar contenido</button>
     <Status state={state} />
   </form>

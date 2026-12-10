@@ -4,6 +4,7 @@ import './style.css'
 import Panel from './Panel.jsx'
 import Radio from './Radio.jsx'
 import Printing from './Printing.jsx'
+import Cycling from './Cycling.jsx'
 import { api } from './api.js'
 
 const resetToken = new URLSearchParams(location.hash.slice(1)).get('reset')
@@ -163,9 +164,12 @@ function App() {
     api('portal', { signal:controller.signal }).then(setPortal).catch(() => {})
     return () => controller.abort()
   }, [])
-  return location.pathname === '/admin'
-    ? <Access portal={portal} setPortal={setPortal} />
-    : location.pathname === '/impresos' ? <Printing portal={portal} /> : <Radio portal={portal} />
+  const path = location.pathname
+  if (path === '/admin') return <Access portal={portal} setPortal={setPortal} />
+  if (path === '/impresos') return <Printing portal={portal} />
+  const ride = /^\/ciclismo\/paseos\/([0-9a-f-]{36})$/i.exec(path)
+  if (path === '/ciclismo' || ride) return <Cycling portal={portal} rideId={ride?.[1]} />
+  return <Radio portal={portal} />
 }
 
 createRoot(document.getElementById('root')).render(<App />)

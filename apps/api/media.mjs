@@ -3,7 +3,8 @@ import { createReadStream } from 'node:fs'
 import { mkdir, open, stat, unlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
-import { audit, failure, transaction } from './security.mjs'
+import { parseGpx } from './gpx.mjs'
+import { audit, failure, fields, transaction, uuid } from './security.mjs'
 
 export const maxImageBytes = 8 * 1024 * 1024
 const pngSignature = Buffer.from('89504e470d0a1a0a','hex')
@@ -20,10 +21,15 @@ export async function diskMedia(pool) {
   const root = resolve(process.env.MEDIA_ROOT || '/var/lib/sitreradio/media')
   await mkdir(root,{ recursive:true,mode:0o700 })
 
-  async function upload(scope,userId,name,input) {
-    if (!Buffer.isBuffer(input) || !input.length) throw failure(400,'Selecciona una imagen.')
+  function validName(name) {
     const originalName = name?.normalize().split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g,'').trim()
     if (!originalName || originalName.length > 255) throw failure(400,'El nombre del archivo no es válido.')
+    return originalName
+  }
+
+  async function upload(scope,userId,name,input) {
+    if (!Buffer.isBuffer(input) || !input.length) throw failure(400,'Selecciona una imagen.')
+    const originalName = validName(name)
     const format = imageFormat(input)
     let image
     try {
@@ -38,18 +44,29 @@ export async function diskMedia(pool) {
       if (error.statusCode) throw error
       throw failure(415,'El archivo no se pudo leer como imagen o supera 20 megapíxeles.')
     }
+    return persist(scope,userId,originalName,image,'webp','image/webp')
+  }
+
+  async function uploadGpx(scope,userId,name,input) {
+    if (!Buffer.isBuffer(input) || !input.length) throw failure(400,'Selecciona un archivo GPX.')
+    const originalName = validName(name)
+    const { data,segments } = parseGpx(input)
+    return persist(scope,userId,originalName,data,'gpx','application/gpx+xml',{ segments })
+  }
+
+  async function persist(scope,userId,originalName,data,extension,mimeType,metadata = {}) {
     const id = randomUUID()
-    const key = id + '.webp'
+    const key = id + '.' + extension
     const filename = resolve(root,key)
     const file = await open(filename,'wx',0o600)
     try {
-      try { await file.writeFile(image); await file.sync() } finally { await file.close() }
-      const hash = createHash('sha256').update(image).digest('hex')
+      try { await file.writeFile(data); await file.sync() } finally { await file.close() }
+      const hash = createHash('sha256').update(data).digest('hex')
       await transaction(pool,async db => {
         await db.query(`
-          INSERT INTO media_assets (id,scope,original_name,storage_key,mime_type,size_bytes,sha256,uploaded_by)
-          VALUES ($1,$2,$3,$4,'image/webp',$5,$6,$7)
-        `,[id,scope,originalName,key,image.length,hash,userId])
+          INSERT INTO media_assets (id,scope,original_name,storage_key,mime_type,size_bytes,sha256,uploaded_by,metadata)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        `,[id,scope,originalName,key,mimeType,data.length,hash,userId,metadata])
         await audit(db,userId,scope + '.media.uploaded',id)
       })
       return { id,name:originalName }
@@ -63,14 +80,30 @@ export async function diskMedia(pool) {
   }
 
   async function send(asset,reply) {
-    if (!asset || !/^[0-9a-f-]{36}\.webp$/.test(asset.storage_key)) throw failure(404,'Imagen no disponible.')
+    if (!asset || !/^[0-9a-f-]{36}\.(?:webp|gpx)$/.test(asset.storage_key)) throw failure(404,'Archivo no disponible.')
     const filename = resolve(root,asset.storage_key)
     const info = await stat(filename).catch(error => {
-      if (error.code === 'ENOENT') throw failure(404,'Imagen no disponible.')
+      if (error.code === 'ENOENT') throw failure(404,'Archivo no disponible.')
       throw error
     })
+    if (asset.mime_type === 'application/gpx+xml') reply.header('Content-Disposition','attachment; filename="ruta.gpx"')
     return reply.header('Cache-Control',cacheControl).header('X-Content-Type-Options','nosniff')
       .header('Content-Length',info.size).type(asset.mime_type).send(createReadStream(filename))
   }
-  return { upload,send }
+  return { upload,uploadGpx,send }
+}
+
+export function enablePublicMedia(app,pool,storage) {
+  app.get('/api/v1/media/:id',{ schema:{ params:fields({ id:uuid }) } },async (req,reply) => {
+    const { rows:[asset] } = await pool.query(`
+      SELECT m.storage_key,m.mime_type FROM media_assets m WHERE m.id=$1 AND m.visibility='public'
+      AND (m.scope='printing' OR (m.scope='cycling' AND EXISTS (
+        SELECT 1 FROM cycling_events e WHERE e.published AND e.starts_at > now()
+        AND (e.route_id=m.id OR e.poster_id=m.id OR EXISTS (
+          SELECT 1 FROM event_gallery g WHERE g.event_id=e.id AND g.media_id=m.id
+        ))
+      )))
+    `,[req.params.id])
+    return storage.send(asset,reply)
+  })
 }
