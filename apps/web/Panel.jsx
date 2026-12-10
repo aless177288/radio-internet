@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { api } from './api.js'
 import './panel.css'
+import { Content, Status, useAction, useResource } from './panel-resource.jsx'
+import RadioAdmin from './RadioAdmin.jsx'
 
 const labels = {
   'users.read':'Consultar usuarios', 'users.manage':'Gestionar usuarios', 'roles.manage':'Gestionar roles',
@@ -14,54 +16,21 @@ const actions = {
   'auth.recovery_code.used':'Uso de código de recuperación', 'auth.totp.enabled':'TOTP activado',
   'auth.totp.disabled':'TOTP desactivado', 'users.bootstrap':'Alta del superadministrador',
   'users.created':'Usuario creado', 'users.updated':'Usuario actualizado', 'users.roles.updated':'Asignación de roles actualizada',
+  'radio.station.updated':'Identidad de la estación actualizada', 'radio.stream.updated':'Señal actualizada',
+  'radio.programas.created':'Programa creado', 'radio.programas.updated':'Programa actualizado',
+  'radio.programas.publication':'Publicación de programa actualizada', 'radio.locutores.created':'Locutor creado',
+  'radio.locutores.updated':'Locutor actualizado', 'radio.locutores.publication':'Publicación de locutor actualizada',
+  'radio.schedule.created':'Horario creado', 'radio.schedule.revised':'Horario revisado', 'radio.schedule.closed':'Vigencia cerrada',
+  'radio.exception.created':'Excepción creada', 'radio.exception.updated':'Excepción actualizada', 'radio.exception.removed':'Excepción eliminada',
   'roles.created':'Rol creado', 'roles.permissions.updated':'Permisos actualizados', 'settings.updated':'Configuración actualizada',
 }
 const pageSize = 25
 const sections = [
-  { id:'account', name:'Mi cuenta' }, { id:'users', name:'Usuarios', grant:'users.read' },
+  { id:'account', name:'Mi cuenta' }, { id:'radio', name:'Radio', grants:['radio.manage','radio.metrics.read'] }, { id:'users', name:'Usuarios', grant:'users.read' },
   { id:'roles', name:'Roles y permisos', grant:'roles.manage' },
   { id:'audit', name:'Auditoría', grant:'audit.read' },
   { id:'settings', name:'Configuración', grant:'settings.manage' },
 ]
-
-function useResource(path, request, version = 0) {
-  const [state, setState] = useState({ loading:true })
-  useEffect(() => {
-    const controller = new AbortController()
-    setState({ loading:true })
-    request(path, { signal:controller.signal }).then(
-      data => { if (!controller.signal.aborted) setState({ data }) },
-      error => { if (!controller.signal.aborted) setState({ error:error.message }) }
-    )
-    return () => controller.abort()
-  }, [path, request, version])
-  return state
-}
-
-function Content({ resource, children }) {
-  if (resource.loading) return <p role="status">Cargando…</p>
-  if (resource.error) return <p role="alert">{resource.error}</p>
-  return children(resource.data)
-}
-
-function useAction(after) {
-  const [state, setState] = useState({})
-  async function run(operation) {
-    setState({ busy:true })
-    try {
-      await operation()
-      setState({ done:true })
-      after?.()
-    } catch (error) {
-      setState({ error:error.message })
-    }
-  }
-  return [state, run]
-}
-
-function Status({ state }) {
-  return state.error ? <p role="alert">{state.error}</p> : state.done ? <p role="status">Cambios guardados.</p> : null
-}
 
 function Pager({ page, setPage, next }) {
   if (!page && !next) return null
@@ -283,7 +252,10 @@ function Settings({ request, onSaved }) {
 
 export default function Panel({ session, refreshSession, logout, busy, children, portal, setPortal }) {
   const [section, setSection] = useState('account')
-  const available = sections.filter(item => !item.grant || session.permissions.includes(item.grant))
+  const available = sections.filter(item => {
+    const required = item.grants || (item.grant ? [item.grant] : [])
+    return !required.length || required.some(grant => session.permissions.includes(grant))
+  })
   const active = available.some(item => item.id === section) ? section : 'account'
   const request = React.useCallback(async (path, options) => {
     try {
@@ -310,6 +282,7 @@ export default function Panel({ session, refreshSession, logout, busy, children,
           <dl className="profile"><dt>Nombre</dt><dd>{session.user.name}</dd><dt>Correo de acceso</dt><dd>{session.user.email}</dd></dl>
           {children}
         </>}
+        {active === 'radio' && <RadioAdmin request={request} permissions={session.permissions} />}
         {active === 'users' && <Users request={request} session={session} refreshSession={refreshSession} />}
         {active === 'roles' && <Roles request={request} refreshSession={refreshSession} />}
         {active === 'audit' && <Audit request={request} timezone={portal.timezone} />}

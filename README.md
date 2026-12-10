@@ -42,6 +42,24 @@ Sustituye el correo y el nombre por los tuyos. El comando solo funciona antes de
 
 El prefijo es `/api/v1/admin`. Para administrar cuentas usa `GET/POST /usuarios`, `PATCH /usuarios/:id` y `GET/PUT /usuarios/:id/roles`. El alta recibe `name`, `email` y `password`. La asignación de roles recibe `roleIds`. Las rutas de roles son `GET/POST /roles`, `PUT /roles/:id/permisos` con `permissions`, y `GET /permisos`. La auditoría se consulta en `GET /auditoria`. El rol Administrador puede leer usuarios. Las operaciones de gestión están reservadas a superadministradores.
 
+## Módulo de radio
+
+La portada y `/radio` muestran la estación, el reproductor, la programación semanal, los programas y los locutores publicados. En **Administración → Radio → Estación**, configura el nombre, la descripción, el logotipo y la URL HTTPS pública del audio del proveedor actual. Usa una URL directa a un formato que pueda reproducir el navegador. El logotipo se configura mediante una URL HTTPS pública hasta incorporar el almacenamiento multimedia compartido.
+
+Los editores pueden preparar programas y locutores antes de publicarlos. Un horario recurrente indica día local, intervalo y vigencia. El fin de vigencia excluye la fecha indicada. Para cambiar una recurrencia, crea una versión con una nueva fecha de inicio. Para cambiar una sola emisión, usa una excepción. Activa **Termina al día siguiente** cuando la hora de fin sea menor o igual a la de inicio y la emisión cruce medianoche. La duración debe ser inferior a 24 horas.
+
+### Estado y estadísticas
+
+El reproductor funciona sin configurar estadísticas. Para una estación que use una API compatible con Icecast, configura estas variables de despliegue:
+
+| Variable | Valor |
+| --- | --- |
+| `RADIO_ICECAST_STATUS_URL` | URL HTTPS verificada del JSON de estado del proveedor, normalmente `/status-json.xsl`. |
+| `RADIO_ICECAST_STREAM_URL` | URL HTTPS exacta del audio público de esa estación. |
+| `RADIO_ICECAST_MOUNT` | Punto de montaje que aparece en la URL de audio y en la fuente del proveedor. |
+
+En el panel selecciona `Icecast` como proveedor. El estado se verifica únicamente cuando el servicio reporta la fuente configurada. El panel muestra conexiones simultáneas y pico cuando la API devuelve esos campos. Un cero reportado se muestra como cero. Las métricas ausentes figuran como «No disponible». Icecast no se usa para estimar oyentes únicos. Si el proveedor actual expone otra API, su integración requiere confirmar el contrato de esa API.
+
 ## Comprobaciones
 
 ```sh

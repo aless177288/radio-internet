@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
 import Panel from './Panel.jsx'
+import Radio from './Radio.jsx'
 import { api } from './api.js'
 
 const resetToken = new URLSearchParams(location.hash.slice(1)).get('reset')
@@ -163,10 +164,7 @@ function App() {
   }, [])
   return location.pathname === '/admin'
     ? <Access portal={portal} setPortal={setPortal} />
-    : <main><h1>{portal.name}</h1><p>{portal.description || 'Portal en preparación.'}</p>
-      {portal.contactEmail && <p><a href={'mailto:' + encodeURIComponent(portal.contactEmail).replace('%40','@')}>{portal.contactEmail}</a></p>}
-      <a href="/admin">Acceso privado</a>
-    </main>
+    : <Radio portal={portal} />
 }
 
 createRoot(document.getElementById('root')).render(<App />)
