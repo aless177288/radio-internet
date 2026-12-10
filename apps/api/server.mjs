@@ -1,5 +1,7 @@
 import Fastify from 'fastify'
 import pg from 'pg'
+import { enableAuth } from './auth.mjs'
+import { enableAuthorization } from './authorization.mjs'
 import { databaseConfig } from './db.mjs'
 
 const db = new pg.Pool({
@@ -7,16 +9,28 @@ const db = new pg.Pool({
   max: 5,
   statement_timeout: 2500,
 })
-const app = Fastify({ logger: true })
+const app = Fastify({ logger: true, trustProxy: 1, bodyLimit: 16384 })
 
 db.on('error', error => app.log.warn({ code: error.code }, 'Idle database connection lost'))
 app.addHook('onClose', async () => db.end())
+
+app.setErrorHandler((error, request, reply) => {
+  if (error.validation) return reply.code(400).send({ message: 'Revisa los campos enviados.' })
+  if (error.code === '23505') return reply.code(409).send({ message: 'El valor ya existe.' })
+  const status = error.statusCode
+  if (status >= 400 && status < 500) return reply.code(status).send({ message: error.message })
+  if (status === 503) return reply.code(503).send({ message: error.message })
+  request.log.error({ code: error.code, name: error.name }, 'Request failed')
+  return reply.code(500).send({ message: 'No se pudo completar la operación.' })
+})
+const guard = await enableAuth(app, db)
+enableAuthorization(app, db, guard)
 
 app.get('/health/live', async () => ({ status: 'ok' }))
 app.get('/health/ready', async (request, reply) => {
   try {
     const { rows } = await db.query('SELECT name FROM schema_migrations ORDER BY id DESC LIMIT 1')
-    if (rows[0]?.name === '1765324800000_infrastructure') return { status: 'ready' }
+    if (rows[0]?.name === '1765411200000_authentication') return { status: 'ready' }
     request.log.warn('Expected database migration is missing')
   } catch (error) {
     request.log.warn({ code: error.code }, 'Database readiness check failed')
@@ -24,7 +38,7 @@ app.get('/health/ready', async (request, reply) => {
   return reply.code(503).send({ status: 'unavailable' })
 })
 
-await app.listen({ host: '0.0.0.0', port: 3000 })
+await app.listen({ host: '0.0.0.0', port: Number(process.env.API_PORT || 3000) })
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, async () => {
     try {

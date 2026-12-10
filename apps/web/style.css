@@ -21,3 +21,63 @@ h1 {
   font-size: clamp(2.5rem, 9vw, 5rem);
   letter-spacing: -.06em;
 }
+
+a {
+  color: #e0f478;
+}
+
+.access {
+  max-width: 28rem;
+  margin-top: 7vh;
+  padding-bottom: 2rem;
+}
+
+.access h1 {
+  font-size: clamp(2rem, 8vw, 3rem);
+  margin-top: .5rem;
+}
+
+form, label {
+  display: grid;
+  gap: .5rem;
+}
+
+form {
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+input, button {
+  font: inherit;
+  padding: .65rem .85rem;
+  border: 1px solid #776d83;
+  border-radius: .4rem;
+}
+
+input {
+  min-width: 0;
+  background: #211a2d;
+}
+
+button {
+  background: #e0f478;
+  color: #15111e;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.text-button {
+  padding: .4rem 0;
+  border: 0;
+  background: transparent;
+  color: #e0f478;
+  text-decoration: underline;
+}
+
+code {
+  overflow-wrap: anywhere;
+}

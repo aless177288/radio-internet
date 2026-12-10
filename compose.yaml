@@ -2,7 +2,7 @@ name: sitreradio
 
 x-api: &api
   image: sitreradio-api:local
-  environment:
+  environment: &db-env
     PGHOST: db
     PGUSER: ${POSTGRES_USER:-sitreradio}
     PGDATABASE: ${POSTGRES_DB:-sitreradio}
@@ -35,6 +35,16 @@ services:
 
   api:
     <<: *api
+    environment:
+      <<: *db-env
+      APP_ENV: ${APP_ENV:-development}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3005}
+      AUTH_KEY: ${AUTH_KEY:?Define AUTH_KEY in .env}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     pull_policy: never
     depends_on:
       migrate:
