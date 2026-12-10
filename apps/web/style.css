@@ -1,0 +1,23 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #f5f2fa;
+  background: #15111e;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 42rem;
+  margin: 15vh auto 0;
+  padding: 0 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  color: #e0f478;
+  font-size: clamp(2.5rem, 9vw, 5rem);
+  letter-spacing: -.06em;
+}

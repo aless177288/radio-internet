@@ -1,25 +1,51 @@
-# SitreRadio
+# SitreRadio · Infraestructura
 
-Primera versión del portal público de radio por internet e impresos publicitarios. Usa React, Vite, Node.js y Fastify. Las cotizaciones se guardan en una base SQLite privada para esta versión de trabajo.
+Base de la nueva versión del portal. React y Vite generan el frontend, Nginx lo sirve y redirige la API al backend Fastify. PostgreSQL 17 conserva los datos en un volumen de Compose. La primera migración registra la versión inicial del esquema. Los módulos del portal se incorporarán en etapas posteriores.
 
-## Ejecutar
+## Arranque local
 
-Con Node.js 24 o posterior:
+Se requieren Docker y Docker Compose v2. Desde la raíz del proyecto:
 
 ```sh
-npm ci
-npm run build
-npm start
+cp .env.example .env
 ```
 
-El servidor usa el puerto 3000 por defecto. Variables opcionales:
+Abre `.env` y asigna una contraseña local a `POSTGRES_PASSWORD`. Conserva el archivo en tu equipo. Después ejecuta:
 
-| Variable | Uso |
-| --- | --- |
-| `STREAM_URL` | URL HTTPS pública del audio, sin credenciales. El reproductor indica cuando falta. |
-| `PORT` | Puerto del servidor HTTP. |
-| `QUOTATIONS_DB` | Ruta privada de la base de cotizaciones. Por defecto, `data/quotations.db`. |
+```sh
+docker compose config --quiet
+docker compose up --build --wait
+```
 
-El catálogo actual usa las categorías sugeridas en la especificación y se edita en `catalog.json`. Las fotografías son ilustrativas. El audio depende del proveedor de SitreRadio.
+Abre [SitreRadio](http://localhost:3005). Si el puerto está ocupado, cambia `WEB_PORT` en `.env`.
 
-El alcance de esta versión incluye la portada, el control de reproducción y volumen, el catálogo y la recepción de solicitudes sin adjuntos. La programación, los locutores, las métricas del proveedor, el portafolio real, el panel privado, el correo, los adjuntos, ciclismo y la migración a PostgreSQL quedan pendientes. Antes de recibir solicitudes de clientes en producción, incorporar el aviso de privacidad y definir su conservación y gestión.
+## Comprobaciones
+
+```sh
+docker compose ps -a
+curl -fsS http://localhost:3005/health/live
+curl -fsS http://localhost:3005/health/ready
+docker compose logs migrate api
+```
+
+`/health/live` comprueba el proceso Fastify. `/health/ready` confirma acceso a PostgreSQL y comprueba la versión esperada del esquema. El servicio `migrate` debe aparecer como finalizado con código 0. Compose ejecuta la migración antes de arrancar Fastify.
+
+Solo Nginx publica un puerto en el host y, por defecto, escucha en la interfaz local. Fastify y PostgreSQL se comunican por la red de Compose.
+
+## Detener y reiniciar
+
+```sh
+docker compose down
+docker compose up --build --wait
+```
+
+El volumen de PostgreSQL se conserva con `docker compose down`. La opción `-v` eliminaría los datos. Las variables de inicialización de PostgreSQL se aplican cuando se crea un volumen vacío. Para cambiar la contraseña de una base existente, actualiza el rol de PostgreSQL y la configuración de la aplicación.
+
+## Estructura
+
+- `apps/web/` — React y Dockerfile del frontend.
+- `apps/api/` — Fastify, conexión PostgreSQL, ejecutor de migraciones y Dockerfile del backend.
+- `db/migrations/` — migraciones versionadas.
+- `infra/nginx.conf` — configuración de Nginx para servir el frontend y encaminar la API.
+
+Esta configuración es para el entorno local. La publicación en GHCR y la configuración de un servidor de producción quedan para la fase de despliegue.
