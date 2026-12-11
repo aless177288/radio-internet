@@ -81,3 +81,29 @@ button:disabled {
 code {
   overflow-wrap: anywhere;
 }
+
+.public-layout {
+  max-width: 78rem;
+  margin: auto;
+  padding: 0 clamp(.85rem, 3vw, 2rem) 3rem;
+}
+
+.portal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem 1.5rem;
+  flex-wrap: wrap;
+  padding: 1.2rem 0;
+  border-bottom: 1px solid #40374d;
+}
+
+.portal-header nav { display: flex; gap: .6rem 1.15rem; flex-wrap: wrap; }
+.portal-header a { text-decoration: none; }
+.portal-header a:hover, .portal-header [aria-current] { text-decoration: underline; text-underline-offset: .3em; }
+.portal-brand { font-size: 1.35rem; font-weight: 750; overflow-wrap: anywhere; }
+.portal-access { font-size: .92rem; }
+.public-content { max-width: none; padding: 0; margin: 1.5rem 0 0; }
+.portal-footer { border-top: 1px solid #40374d; margin-top: 2rem; padding-top: 1rem; overflow-wrap: anywhere; }
+.skip-link { position: absolute; z-index: 2; left: 1rem; top: 1rem; padding: .65rem; background: #15111e; }
+.skip-link:not(:focus) { transform: translateY(-180%); }

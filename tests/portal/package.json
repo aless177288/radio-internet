@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "embedded-postgres": "^17.12.0-beta.19",
+    "playwright-core": "^1.66.0",
+    "smtp-server": "^3.21.11"
+  },
+  "name": "sitreradio-portal-tests",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test portal.test.mjs"
+  }
+}

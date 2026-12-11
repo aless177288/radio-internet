@@ -1,6 +1,6 @@
-# SitreRadio · Infraestructura
+# SitreRadio
 
-Base de la nueva versión del portal. React y Vite generan el frontend, Nginx lo sirve y redirige la API al backend Fastify. PostgreSQL 17 conserva los datos en un volumen de Compose. Las migraciones preparan el esquema inicial y las tablas de autenticación. El acceso privado está en `/admin`.
+Portal de radio por internet con catálogo de impresos y próximos paseos de ciclismo. React y Vite generan el frontend, Nginx lo sirve y redirige la API al backend Fastify. PostgreSQL 17 y los archivos multimedia tienen volúmenes separados de Compose. El acceso privado está en `/admin`.
 
 ## Arranque local
 
@@ -89,6 +89,62 @@ docker compose logs migrate api
 
 Solo Nginx publica un puerto en el host y, por defecto, escucha en la interfaz local. Fastify y PostgreSQL se comunican por la red de Compose. Si en producción se añade un proxy delante de Nginx, configura la IP real únicamente para las direcciones de proxies de confianza, para que el límite de intentos distinga clientes.
 
+## Pruebas de integración
+
+En Linux, con Node.js 24, Chromium, OpenSSL, tar y los clientes `pg_dump` y `pg_restore` de PostgreSQL 17:
+
+```sh
+npm ci --prefix apps/api
+npm ci --prefix apps/web
+npm run build --prefix apps/web
+npm ci --prefix tests/portal
+npm test --prefix tests/portal
+```
+
+Si las herramientas están en otra ubicación, indica sus rutas en `CHROMIUM_PATH`, `TEST_PG_DUMP` y `TEST_PG_RESTORE`. Las pruebas crean una base PostgreSQL temporal, levantan Fastify y sirven el frontend compilado con un proxy local para Chromium. El correo y la señal HTTPS provienen de servidores de prueba locales. El proceso elige puertos libres y elimina sus datos al terminar.
+
+La suite cubre navegación y ancho móvil, inicio de sesión, permisos, protección CSRF, TOTP y recuperación, reproducción y estadísticas de radio, programación y excepciones, publicación e imágenes de impresos, GPX y caducidad de paseos. También verifica la persistencia tras reiniciar y restaura un volcado PostgreSQL y un archivo de medios en destinos separados. Las credenciales y datos de prueba son independientes de la instalación local de Compose.
+
+## Respaldo y restauración local
+
+Para tomar un respaldo consistente, pausa el acceso por Nginx mientras guardas la base y los medios. El siguiente bloque vuelve a arrancar Nginx incluso si falla un paso:
+
+```sh
+(
+  set -eu
+  umask 077
+  backup_dir=$(mktemp -d ./sitreradio-respaldo.XXXXXX)
+  trap 'docker compose start web' EXIT
+  docker compose stop web
+  docker compose exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    --exclude-table-data=public.sessions --exclude-table-data=public.password_reset_tokens \
+    --exclude-table-data=public.auth_rate_limits' > "$backup_dir/postgres.dump"
+  docker compose exec -T api tar -czf - -C /var/lib/sitreradio/media . > "$backup_dir/medios.tar.gz"
+  printf '%s\n' "$backup_dir"
+)
+```
+
+Conserva los archivos fuera del repositorio y protege también el `AUTH_KEY` original. El respaldo omite los datos de sesiones, tokens de recuperación y límites de intentos.
+
+Restaura primero en un proyecto Compose nuevo, con volúmenes vacíos. Usa la misma versión del código y la misma `AUTH_KEY`. Sustituye `./sitreradio-respaldo.XXXXXX` por tu carpeta de respaldo:
+
+```sh
+(
+  set -eu
+  export WEB_PORT=33005 APP_ORIGIN=http://localhost:33005
+  backup_dir=./sitreradio-respaldo.XXXXXX
+  docker compose -p sitreradio-restauracion build migrate web
+  docker compose -p sitreradio-restauracion up -d --wait db
+  docker compose -p sitreradio-restauracion exec -T db sh -c \
+    'pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$backup_dir/postgres.dump"
+  docker compose -p sitreradio-restauracion run --rm --no-deps -T --entrypoint tar api \
+    --no-same-owner -xzf - -C /var/lib/sitreradio/media < "$backup_dir/medios.tar.gz"
+  docker compose -p sitreradio-restauracion up --no-build --wait
+)
+```
+
+En `http://localhost:33005/health/ready` confirma el esquema restaurado. Entra en `http://localhost:33005/admin` y comprueba al menos una publicación y uno de sus archivos antes de usar el respaldo para una recuperación.
+
 ## Detener y reiniciar
 
 ```sh
@@ -104,5 +160,6 @@ Los volúmenes de PostgreSQL y de imágenes se conservan con `docker compose dow
 - `apps/api/` — Fastify, conexión PostgreSQL, ejecutor de migraciones y Dockerfile del backend.
 - `db/migrations/` — migraciones versionadas.
 - `infra/nginx.conf` — configuración de Nginx para servir el frontend y encaminar la API.
+- `tests/portal/` — pruebas de integración con navegador y PostgreSQL.
 
 Esta configuración es para el entorno local. La publicación en GHCR y la configuración de un servidor de producción quedan para la fase de despliegue.

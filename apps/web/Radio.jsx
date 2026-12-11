@@ -101,13 +101,7 @@ export default function Radio({ portal }) {
   const [version, setVersion] = useState(0)
   const station = useResource('',request,version)
   const retry = useCallback(() => setVersion(number => number + 1),[])
-  return <div className="radio-page">
-    <header className="radio-header">
-      <a href="/" className="radio-brand">{portal.name}</a>
-      <nav aria-label="Radio"><a href="#programacion">Programación</a><a href="#programas">Programas</a><a href="#locutores">Locutores</a><a href="/impresos">Impresos</a><a href="/ciclismo">Ciclismo</a></nav>
-      <a href="/admin">Acceso privado</a>
-    </header>
-    <main className="radio-content">
+  return <>
       <section className="radio-hero" aria-labelledby="station-name">
         {station.error
           ? <><h1 id="station-name">{portal.name}</h1><p role="alert">La información de radio no está disponible.</p><button onClick={retry}>Reintentar</button></>
@@ -123,7 +117,5 @@ export default function Radio({ portal }) {
       <Week />
       <Directory path="/programas" title="Programas" textKey="description" empty="Aún no hay programas publicados." />
       <Directory path="/locutores" title="Locutores" textKey="biography" empty="Aún no hay locutores publicados." />
-    </main>
-    {portal.contactEmail && <footer className="radio-footer"><a href={'mailto:' + encodeURIComponent(portal.contactEmail).replace('%40','@')}>{portal.contactEmail}</a></footer>}
-  </div>
+  </>
 }

@@ -1,22 +1,3 @@
-.radio-page {
-  max-width: 78rem;
-  margin: auto;
-  padding: 0 clamp(.85rem, 3vw, 2rem) 3rem;
-}
-.radio-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .8rem 1.5rem;
-  flex-wrap: wrap;
-  padding: 1.2rem 0;
-  border-bottom: 1px solid #40374d;
-}
-.radio-header nav { display: flex; gap: .6rem 1.15rem; flex-wrap: wrap; }
-.radio-header a { text-decoration: none; }
-.radio-header a:hover { text-decoration: underline; }
-.radio-brand { font-size: 1.35rem; font-weight: 750; overflow-wrap: anywhere; }
-.radio-content { max-width: none; padding: 0; margin: 1.5rem 0 0; }
 .radio-hero {
   padding: clamp(1.1rem, 5vw, 4rem);
   background: radial-gradient(ellipse at 96% 5%, #533075, transparent 70%), #231a33;
@@ -48,7 +29,6 @@
 .radio-day li { display: grid; gap: .25rem; padding: .6rem 0; border-top: 1px solid #4b3b5a; }
 .radio-day time, .radio-day span, .radio-day small, .radio-presenter { color: #cbbfd6; font-size: .83rem; }
 .radio-directory p { white-space: pre-line; line-height: 1.5; }
-.radio-footer { margin-top: 2rem; }
 
 .radio-tabs { display: flex; gap: .45rem; flex-wrap: wrap; }
 .admin .radio-tabs [aria-current] { color: #e0f478; border-color: #a38ac0; }

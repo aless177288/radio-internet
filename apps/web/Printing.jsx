@@ -51,15 +51,9 @@ function Contact({ profile }) {
   </section>
 }
 
-export default function Printing({ portal }) {
+export default function Printing() {
   const page = useResource('',request)
-  return <div className="printing-page">
-    <header className="radio-header">
-      <a href="/" className="radio-brand">{portal.name}</a>
-      <nav aria-label="Portal"><a href="/radio">Radio</a><a href="/impresos" aria-current="page">Impresos</a><a href="/ciclismo">Ciclismo</a></nav>
-      <a href="/admin">Acceso privado</a>
-    </header>
-    <main className="printing-content">
+  return <>
       <Content resource={page}>{({ profile,categorias,servicios,portafolio }) => <>
         <section className="printing-hero">
           <h1>{profile.name}</h1>
@@ -70,6 +64,5 @@ export default function Printing({ portal }) {
         <Portfolio projects={portafolio} />
         <Contact profile={profile} />
       </>}</Content>
-    </main>
-  </div>
+  </>
 }

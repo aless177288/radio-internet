@@ -91,13 +91,8 @@ function Ride({ id }) {
   </>
 }
 
-export default function Cycling({ portal, rideId }) {
-  return <div className="cycling-page">
-    <header className="radio-header">
-      <a href="/" className="radio-brand">{portal.name}</a>
-      <nav aria-label="Portal"><a href="/radio">Radio</a><a href="/impresos">Impresos</a><a href="/ciclismo" aria-current="page">Ciclismo</a></nav>
-      <a href="/admin">Acceso privado</a>
-    </header>
-    <main className="cycling-content">{rideId ? <Ride id={rideId} /> : <Upcoming />}</main>
-  </div>
+export default function Cycling({ rideId }) {
+  return <>
+    {rideId ? <Ride id={rideId} /> : <Upcoming />}
+  </>
 }

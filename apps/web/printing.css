@@ -1,11 +1,3 @@
-.printing-page {
-  max-width: 78rem;
-  margin: auto;
-  padding: 0 clamp(.85rem, 3vw, 2rem) 3rem;
-}
-
-.printing-content { max-width: none; margin: 1.5rem 0 0; padding: 0; }
-
 .printing-hero {
   overflow-wrap: anywhere;
   border: 1px solid #584669;

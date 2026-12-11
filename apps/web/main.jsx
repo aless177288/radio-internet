@@ -5,6 +5,7 @@ import Panel from './Panel.jsx'
 import Radio from './Radio.jsx'
 import Printing from './Printing.jsx'
 import Cycling from './Cycling.jsx'
+import PublicLayout from './PublicLayout.jsx'
 import { api } from './api.js'
 
 const resetToken = new URLSearchParams(location.hash.slice(1)).get('reset')
@@ -165,11 +166,17 @@ function App() {
     return () => controller.abort()
   }, [])
   const path = location.pathname
-  if (path === '/admin') return <Access portal={portal} setPortal={setPortal} />
-  if (path === '/impresos') return <Printing portal={portal} />
   const ride = /^\/ciclismo\/paseos\/([0-9a-f-]{36})$/i.exec(path)
-  if (path === '/ciclismo' || ride) return <Cycling portal={portal} rideId={ride?.[1]} />
-  return <Radio portal={portal} />
+  const section = path === '/impresos' ? 'impresos' : path === '/ciclismo' || ride ? 'ciclismo' : 'radio'
+  const titles = { radio:'Radio',impresos:'Impresos',ciclismo:'Ciclismo' }
+  const pageTitle = path === '/admin' ? 'Administración' : titles[section]
+  useEffect(() => { document.title = pageTitle + ' · ' + portal.name }, [pageTitle,portal.name])
+
+  if (path === '/admin') return <Access portal={portal} setPortal={setPortal} />
+  return <PublicLayout portal={portal} section={section}>
+    {section === 'impresos' ? <Printing /> : section === 'ciclismo'
+      ? <Cycling rideId={ride?.[1]} /> : <Radio portal={portal} />}
+  </PublicLayout>
 }
 
 createRoot(document.getElementById('root')).render(<App />)

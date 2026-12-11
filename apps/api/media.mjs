@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { mkdir, open, stat, unlink } from 'node:fs/promises'
+import { constants, createReadStream } from 'node:fs'
+import { access, mkdir, open, stat, unlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
 import { parseGpx } from './gpx.mjs'
@@ -20,6 +20,7 @@ const cacheControl = 'private, no-store'
 export async function diskMedia(pool) {
   const root = resolve(process.env.MEDIA_ROOT || '/var/lib/sitreradio/media')
   await mkdir(root,{ recursive:true,mode:0o700 })
+  await access(root,constants.R_OK | constants.W_OK | constants.X_OK)
 
   function validName(name) {
     const originalName = name?.normalize().split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g,'').trim()

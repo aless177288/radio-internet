@@ -4,7 +4,7 @@ import { databaseConfig } from './db.mjs'
 
 await runner({
   databaseUrl: databaseConfig(),
-  dir: fileURLToPath(new URL('./migrations', import.meta.url)),
+  dir: process.env.MIGRATIONS_DIR || fileURLToPath(new URL('./migrations', import.meta.url)),
   direction: 'up',
   migrationsTable: 'schema_migrations',
 })
