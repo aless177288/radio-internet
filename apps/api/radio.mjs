@@ -1,7 +1,7 @@
 import { access } from './auth.mjs'
 import { applies, checkExceptions, dayNumber, effective, isoDay, localToday, regularConflict, timeRange, weekday } from './radio-calendar.mjs'
 import { icecastProvider } from './radio-provider.mjs'
-import { audit, failure, fields, transaction, uuid } from './security.mjs'
+import { audit, failure, fields, securityConfig, transaction, uuid } from './security.mjs'
 
 const text = maxLength => ({ type:'string', maxLength })
 const name = { ...text(150), minLength:1, pattern:'\\S' }
@@ -17,13 +17,26 @@ const exceptionBody = fields({ kind:{ enum:['cancel','replace','add'] }, day:dat
 const root = '/api/v1/radio'
 const admin = '/api/v1/admin/radio'
 
-function publicUrl(value) {
+function localAudioHost(host) {
+  if (host === 'localhost' || host === '[::1]') return true
+  // URL normalizes IPv4 literals before exposing hostname.
+  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return false
+  const [first,second] = host.split('.').map(Number)
+  return first === 127 || first === 10 || (first === 192 && second === 168) ||
+    (first === 172 && second >= 16 && second <= 31)
+}
+
+function publicUrl(value, allowLocalAudio = false) {
   if (!value) return ''
   try {
     const url = new URL(value)
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.href
+    const allowed = url.protocol === 'https:' ||
+      (allowLocalAudio && url.protocol === 'http:' && localAudioHost(url.hostname))
+    if (allowed && !url.username && !url.password) return url.href
   } catch { /* error returned below */ }
-  throw failure(400, 'Introduce una URL pública HTTPS sin credenciales.')
+  throw failure(400, allowLocalAudio
+    ? 'Usa una URL HTTPS o una dirección HTTP de tu red local, sin credenciales.'
+    : 'Introduce una URL pública HTTPS sin credenciales.')
 }
 
 async function station(db, lock = false) {
@@ -78,6 +91,7 @@ async function requireProgram(db, stationId, id) {
 
 export function enableRadio(app, pool, guard) {
   const observe = icecastProvider()
+  const allowLocalAudio = !securityConfig().secure
   async function metrics(current) {
     if (current.provider.toLowerCase() !== 'icecast') {
       return { status:'unavailable', observedAt:null, connections:null, peak:null, uniqueListeners:null }
@@ -105,8 +119,9 @@ export function enableRadio(app, pool, guard) {
   app.get(root, async () => {
     const current = await station(pool)
     const status = await metrics(current)
-    const { id: ignored, ...publicData } = current
-    return { ...publicData, status:status.status, observedAt:status.observedAt }
+    const { id: ignored, streamUrl, ...publicData } = current
+    const playableUrl = !allowLocalAudio && streamUrl.startsWith('http:') ? '' : streamUrl
+    return { ...publicData, streamUrl:playableUrl, status:status.status, observedAt:status.observedAt }
   })
   app.get(root + '/programas', async () => programs(pool, (await station(pool)).id, true))
   app.get(root + '/locutores', async () => presenters(pool, (await station(pool)).id, true))
@@ -133,7 +148,7 @@ export function enableRadio(app, pool, guard) {
         .map(({ day,start,end,kind,programId }) => ({ day:isoDay(day), start,end,kind,program:catalog.get(programId) })) }
     }))
 
-  app.get(admin + '/estacion', { preHandler:manage }, async () => { const current = await station(pool); return { ...current,today:isoDay(localToday(current.timezone)) } })
+  app.get(admin + '/estacion', { preHandler:manage }, async () => { const current = await station(pool); return { ...current,allowLocalAudio,today:isoDay(localToday(current.timezone)) } })
   app.put(admin + '/estacion', { preHandler:manage, schema:{ body:fields({
     name, description:text(3000), logoUrl:text(2000),
   }) } }, async req => write(req,'station.updated',async (db,current) => {
@@ -145,7 +160,7 @@ export function enableRadio(app, pool, guard) {
     streamUrl:text(2000), provider:text(100),
   }) } }, async req => write(req,'stream.updated',async (db,current) => {
     await db.query('UPDATE radio_stream_config SET stream_url=$2,provider=$3 WHERE station_id=$1',
-      [current.id,publicUrl(req.body.streamUrl),req.body.provider.trim()])
+      [current.id,publicUrl(req.body.streamUrl,allowLocalAudio),req.body.provider.trim()])
     await db.query('DELETE FROM stream_metrics WHERE station_id=$1',[current.id])
     return { value:{ status:'ok' } }
   }))

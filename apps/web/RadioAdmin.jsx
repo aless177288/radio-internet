@@ -34,7 +34,8 @@ function Station({ request }) {
       <h2>Señal de radio</h2>
       <DetailForm submit={data => request(prefix + 'stream',{ method:'PUT',data })} label="Guardar señal">
         <label>Proveedor<input name="provider" defaultValue={station.provider} maxLength="100" /></label>
-        <label>URL HTTPS del audio<input name="streamUrl" type="url" defaultValue={station.streamUrl} maxLength="2000" /></label>
+        <label>URL del audio<input name="streamUrl" type="url" defaultValue={station.streamUrl} maxLength="2000" /></label>
+        {station.allowLocalAudio && <p>Para una prueba local puedes usar la dirección HTTP de Icecast en tu red privada.</p>}
       </DetailForm>
     </section>
   </div>}</Content>

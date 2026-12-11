@@ -48,9 +48,17 @@ El prefijo es `/api/v1/admin`. Para administrar cuentas usa `GET/POST /usuarios`
 
 ## Módulo de radio
 
-La portada y `/radio` muestran la estación, el reproductor, la programación semanal, los programas y los locutores publicados. En **Administración → Radio → Estación**, configura el nombre, la descripción, el logotipo y la URL HTTPS pública del audio del proveedor actual. Usa una URL directa a un formato que pueda reproducir el navegador. El logotipo se configura mediante una URL HTTPS pública hasta incorporar el almacenamiento multimedia compartido.
+La portada y `/radio` muestran la estación, el reproductor, la programación semanal, los programas y los locutores publicados. En **Administración → Radio → Estación**, configura el nombre, la descripción, el logotipo y la URL directa del audio del proveedor actual. Usa una URL directa a un formato que pueda reproducir el navegador. El logotipo se configura mediante una URL HTTPS pública hasta incorporar el almacenamiento multimedia compartido.
 
 Los editores pueden preparar programas y locutores antes de publicarlos. Un horario recurrente indica día local, intervalo y vigencia. El fin de vigencia excluye la fecha indicada. Para cambiar una recurrencia, crea una versión con una nueva fecha de inicio. Para cambiar una sola emisión, usa una excepción. Activa **Termina al día siguiente** cuando la hora de fin sea menor o igual a la de inicio y la emisión cruce medianoche. La duración debe ser inferior a 24 horas.
+
+### Prueba con Icecast en tu red local
+
+Con el portal en modo de desarrollo HTTP, en **Radio → Estación → Señal de radio** puedes guardar una dirección HTTP privada sin credenciales, como `http://192.168.100.50:8010/sitreradio.mp3`. Mantén Mixxx emitiendo y pulsa **Escuchar radio** en `http://localhost:3005/radio`. El navegador se conecta directamente a Icecast.
+
+Para escuchar desde otro equipo, usa la dirección LAN de Icecast y una página del portal accesible desde ese equipo. Si deseas servir también el portal en la red local, configura `WEB_BIND_ADDRESS` con la IP LAN de Mint y autoriza el puerto del portal solo desde esa red. Para iniciar sesión desde un equipo remoto, `APP_ORIGIN` debe coincidir exactamente con la dirección del portal que abres en ese navegador.
+
+Los despliegues HTTPS requieren una URL de audio HTTPS. El estado y las métricas Icecast siguen dependiendo de la API HTTPS de proveedor configurada.
 
 ### Estado y estadísticas
 

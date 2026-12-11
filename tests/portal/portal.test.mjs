@@ -144,7 +144,7 @@ test('portal completo: navegación, acceso, radio, impresos, ciclismo y persiste
     await page.getByLabel('Nombre de la estación').fill('SitreRadio al Aire')
     await page.getByRole('button',{name:'Guardar identidad'}).click()
     await page.getByLabel('Proveedor',{exact:true}).fill('Icecast')
-    await page.getByLabel('URL HTTPS del audio').fill(streamUrl)
+    await page.getByLabel('URL del audio').fill(streamUrl)
     await page.getByRole('button',{name:'Guardar señal'}).click()
     await page.getByRole('button',{name:'Locutores',exact:true}).click()
     await page.getByRole('button',{name:'Nuevo locutor'}).click()
@@ -221,6 +221,18 @@ test('portal completo: navegación, acceso, radio, impresos, ciclismo y persiste
     const radioEditor = await login(staffEmail,changed)
     await call(radio + '/programas/' + program.id + '/publicacion',403,{method:'PUT',body:{published:false},session:radioEditor})
     await call(radio + '/metricas',403,{session:radioEditor})
+    await call(radio + '/stream',400,{method:'PUT',session:admin,body:{streamUrl:'http://example.test/live',provider:'Icecast'}})
+    await call(radio + '/stream',400,{method:'PUT',session:admin,body:{streamUrl:'http://name:password@192.168.100.50:8010/sitreradio.mp3',provider:'Icecast'}})
+    const lanAudio = 'http://192.168.100.50:8010/sitreradio.mp3'
+    await call(radio + '/stream',200,{method:'PUT',session:admin,body:{streamUrl:lanAudio,provider:'Icecast'}})
+    assert.equal((await call(publicRadio,200)).body.streamUrl,lanAudio)
+    assert.equal((await call(publicRadio,200)).body.status,'unavailable')
+
+    await call(radio + '/stream',200,{method:'PUT',session:admin,body:{streamUrl:root + '/local-audio',provider:'Icecast'}})
+    await page.goto(root + '/radio')
+    await page.getByRole('button',{name:'Escuchar radio'}).click()
+    await page.getByRole('button',{name:'Pausar radio'}).waitFor()
+    await call(radio + '/stream',200,{method:'PUT',session:admin,body:{streamUrl,provider:'Icecast'}})
     await page.goto(root + '/radio')
     await page.getByRole('heading',{name:'SitreRadio al Aire'}).waitFor()
     await page.getByRole('button',{name:'Escuchar radio'}).click()
@@ -424,9 +436,13 @@ test('portal completo: navegación, acceso, radio, impresos, ciclismo y persiste
     assert.equal(await page.getByText(adminEmail,{exact:true}).count(),0)
   } finally { await browser.close() }
 
+  await call('/api/v1/admin/radio/stream',200,{method:'PUT',session:admin,
+    body:{streamUrl:'http://192.168.100.50:8010/sitreradio.mp3',provider:'Icecast'}})
   const productionPort = await freePort()
   const prod = await launchApi({ API_PORT:String(productionPort),APP_ENV:'production',APP_ORIGIN:'https://radio.example.test' })
   try {
+    const publicProductionRadio = await fetch('http://127.0.0.1:' + productionPort + '/api/v1/radio')
+    assert.equal((await publicProductionRadio.json()).streamUrl,'')
     const productionLogin = await fetch('http://127.0.0.1:' + productionPort + '/api/v1/auth/login', {
       method:'POST', headers: { Origin:'https://radio.example.test', 'Content-Type':'application/json' },
       body: JSON.stringify({ email:staffEmail, password:changed }),

@@ -126,6 +126,10 @@ export async function startPortal(t) {
   const pgPort = await freePort()
   const proxy = createServer(async (req,res) => {
     const path = new URL(req.url,'http://127.0.0.1').pathname
+    if (path === '/local-audio') {
+      res.writeHead(200,{'Content-Type':'audio/wav'}).end(wav)
+      return
+    }
     if (/^\/(?:api|health)\//.test(path)) {
       const upstream = request({ host:'127.0.0.1',port:apiPort,path:req.url,method:req.method,
         headers:{ ...req.headers,'x-forwarded-for':req.socket.remoteAddress } }, response => {
