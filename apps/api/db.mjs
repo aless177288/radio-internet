@@ -9,6 +9,7 @@ export function databaseConfig() {
     user: PGUSER,
     password: PGPASSWORD,
     database: PGDATABASE,
+    ...(process.env.PG_REQUIRE_TLS === 'true' && { ssl:{ rejectUnauthorized:true } }),
     connectionTimeoutMillis: 3000,
     keepAlive: true,
   }

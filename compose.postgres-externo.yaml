@@ -1,0 +1,15 @@
+x-external-db: &external-db
+  PGHOST: ${POSTGRES_EXTERNAL_HOST:?Define el host PostgreSQL existente}
+  PGPORT: ${POSTGRES_EXTERNAL_PORT:-5432}
+  PG_REQUIRE_TLS: 'true'
+
+services:
+  db:
+    profiles: [postgres-local]
+  migrate:
+    depends_on: !reset {}
+    environment:
+      <<: *external-db
+  api:
+    environment:
+      <<: *external-db

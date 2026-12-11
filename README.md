@@ -2,6 +2,10 @@
 
 Portal de radio por internet con catálogo de impresos y próximos paseos de ciclismo. React y Vite generan el frontend, Nginx lo sirve y redirige la API al backend Fastify. PostgreSQL 17 y los archivos multimedia tienen volúmenes separados de Compose. El acceso privado está en `/admin`.
 
+- [Manual de administración](docs/administracion.md)
+- [Instalación, actualización y recuperación](docs/despliegue.md)
+- [Arquitectura y verificación de entrega](docs/entrega.md)
+
 ## Arranque local
 
 Se requieren Docker y Docker Compose v2. Desde la raíz del proyecto:
@@ -162,4 +166,4 @@ Los volúmenes de PostgreSQL y de imágenes se conservan con `docker compose dow
 - `infra/nginx.conf` — configuración de Nginx para servir el frontend y encaminar la API.
 - `tests/portal/` — pruebas de integración con navegador y PostgreSQL.
 
-Esta configuración es para el entorno local. La publicación en GHCR y la configuración de un servidor de producción quedan para la fase de despliegue.
+Para producción, usa las imágenes de GHCR y los archivos [de despliegue](docs/despliegue.md).

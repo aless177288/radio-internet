@@ -1,0 +1,19 @@
+services:
+  migrate:
+    build: !reset null
+    image: ${GHCR_IMAGE_PREFIX:-ghcr.io/aless177288/radio-internet}-api:${APP_VERSION:?Define APP_VERSION}
+    pull_policy: missing
+  api:
+    image: ${GHCR_IMAGE_PREFIX:-ghcr.io/aless177288/radio-internet}-api:${APP_VERSION:?Define APP_VERSION}
+    pull_policy: missing
+    environment:
+      APP_ENV: production
+      APP_ORIGIN: ${APP_ORIGIN:?Define el origen público HTTPS}
+    restart: unless-stopped
+  web:
+    build: !reset null
+    image: ${GHCR_IMAGE_PREFIX:-ghcr.io/aless177288/radio-internet}-web:${APP_VERSION:?Define APP_VERSION}
+    pull_policy: missing
+    restart: unless-stopped
+  db:
+    restart: unless-stopped
