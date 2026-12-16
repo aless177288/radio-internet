@@ -8,49 +8,6 @@ const request = (path, options) => api('radio' + path, options)
 const MAX_RETRIES = 2
 const shortDays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-const CHANNELS = [
-  {
-    id: 0,
-    label: 'Canal 1: Principal',
-    short: 'CH 01',
-    subtitle: 'Señal Oficial • Estudio Central',
-    fallbackTitle: 'Sesión Nocturna en Cabina',
-    chord: [174.61, 220.0, 261.63, 329.63], // Fmaj7
-    lfoRate: 0.18,
-    filterFreq: 680,
-  },
-  {
-    id: 1,
-    label: 'Canal 2: Clásicos Retro',
-    short: 'CH 02',
-    subtitle: 'Bóveda Analógica • Vinilos & Jazz',
-    fallbackTitle: 'Vinilos de Medianoche — Clásicos Retro',
-    chord: [146.83, 174.61, 220.0, 261.63], // Dm7
-    lfoRate: 0.14,
-    filterFreq: 560,
-  },
-  {
-    id: 2,
-    label: 'Canal 3: Podcasts & Charlas',
-    short: 'CH 03',
-    subtitle: 'Palabra & Crónica • Entrevistas',
-    fallbackTitle: 'Crónicas del Estudio — Voces Nocturnas',
-    chord: [196.0, 246.94, 293.66, 349.23], // G7sus
-    lfoRate: 0.22,
-    filterFreq: 740,
-  },
-  {
-    id: 3,
-    label: 'Canal 4: Acústicos & Lounge',
-    short: 'CH 04',
-    subtitle: 'Cabina 1 • Downtempo & Lounge',
-    fallbackTitle: 'Sesión Acústica — Atmósfera Lounge',
-    chord: [130.81, 164.81, 196.0, 246.94, 293.66], // Cmaj9
-    lfoRate: 0.12,
-    filterFreq: 620,
-  },
-]
-
 const INITIAL_SHOUTOUTS = [
   {
     id: 'welcome-1',
@@ -128,20 +85,6 @@ function PauseIcon() {
   </svg>
 }
 
-function PrevIcon() {
-  return <svg className="radio-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-    <rect x="3.5" y="4" width="2.4" height="12" rx="1" />
-    <path d="M16 4.2 7.5 10l8.5 5.8V4.2Z" />
-  </svg>
-}
-
-function NextIcon() {
-  return <svg className="radio-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-    <rect x="14.1" y="4" width="2.4" height="12" rx="1" />
-    <path d="M4 4.2 12.5 10 4 15.8V4.2Z" />
-  </svg>
-}
-
 function RetryIcon() {
   return <svg className="radio-icon" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M16.2 10a6.2 6.2 0 1 1-1.6-4.2" />
@@ -172,385 +115,126 @@ const phaseMeta = {
   error: { label: 'Error de conexión', tone: 'error' },
 }
 
-function PlayerDeck({ station, channelIndex, onSelectChannel, autoPlayNonce }) {
+function PlayerDeck({ station }) {
   const audio = useRef(null)
-  const canvasRef = useRef(null)
+  const intent = useRef(false)
   const attempt = useRef(0)
-  const wantPlaying = useRef(false)
-  const hadPlayback = useRef(false)
-  const retryCount = useRef(0)
-  const retryTimer = useRef(null)
-
-  // Web Audio API synth refs
-  const synthRef = useRef({ ctx: null, master: null, analyser: null, oscs: [], lfo: null, running: false })
-  const rafRef = useRef(null)
-
+  const retries = useRef(0)
+  const timer = useRef(null)
+  const volumeId = useId()
   const [phase, setPhase] = useState('idle')
   const [message, setMessage] = useState('')
   const [volume, setVolume] = useState(80)
   const [muted, setMuted] = useState(false)
-  const volumeId = useId()
-
-  const channel = CHANNELS[channelIndex] || CHANNELS[0]
-  const usesLiveStream = channelIndex === 0 && Boolean(station?.streamUrl)
-  const broadcastTitle = resolveBroadcastTitle(station)
-  const displayTitle = channelIndex === 0
-    ? (broadcastTitle || station?.name || channel.fallbackTitle)
-    : channel.fallbackTitle
-  const displaySubtitle = channelIndex === 0
-    ? (station?.name ? `${station.name} • ${channel.subtitle}` : channel.subtitle)
-    : `${station?.name || 'SitreRadio'} • ${channel.subtitle}`
-  const verifiedLive = channelIndex === 0 && station?.status === 'live'
+  const streamUrl = station.streamUrl
+  const verifiedLive = station.status === 'live'
+  const displayTitle = resolveBroadcastTitle(station) || station.name || 'SitreRadio'
   const effectiveVolume = muted ? 0 : volume
 
-  const clearRetry = useCallback(() => {
-    if (retryTimer.current) {
-      clearTimeout(retryTimer.current)
-      retryTimer.current = null
-    }
+  const clearTimer = useCallback(() => {
+    clearTimeout(timer.current)
+    timer.current = null
   }, [])
 
-  const stopSynth = useCallback(() => {
-    const s = synthRef.current
-    s.running = false
-    if (s.master && s.ctx) {
-      try {
-        s.master.gain.setTargetAtTime(0.0001, s.ctx.currentTime, 0.08)
-      } catch { /* ignore */ }
-    }
-    const oldOscs = s.oscs
-    const oldLfo = s.lfo
-    s.oscs = []
-    s.lfo = null
-    setTimeout(() => {
-      oldOscs.forEach(osc => { try { osc.stop(); osc.disconnect() } catch { /* ignore */ } })
-      if (oldLfo) { try { oldLfo.stop(); oldLfo.disconnect() } catch { /* ignore */ } }
-    }, 140)
-  }, [])
-
-  const startSynth = useCallback(async targetChannel => {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext
-    if (!AudioCtx) throw new Error('Web Audio API no disponible.')
-    const s = synthRef.current
-    if (!s.ctx) s.ctx = new AudioCtx()
-    if (s.ctx.state === 'suspended') await s.ctx.resume()
-
-    // Stop any previous oscillators immediately
-    s.oscs.forEach(osc => { try { osc.stop(); osc.disconnect() } catch { /* ignore */ } })
-    if (s.lfo) { try { s.lfo.stop(); s.lfo.disconnect() } catch { /* ignore */ } }
-    s.oscs = []
-    s.lfo = null
-
-    const master = s.ctx.createGain()
-    const level = muted ? 0.0001 : Math.max(0.0001, (volume / 100) * 0.16)
-    master.gain.setValueAtTime(0.0001, s.ctx.currentTime)
-    master.gain.exponentialRampToValueAtTime(level, s.ctx.currentTime + 0.5)
-
-    const filter = s.ctx.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.setValueAtTime(targetChannel.filterFreq, s.ctx.currentTime)
-    filter.Q.setValueAtTime(1.2, s.ctx.currentTime)
-
-    const lfo = s.ctx.createOscillator()
-    const lfoGain = s.ctx.createGain()
-    lfo.frequency.setValueAtTime(targetChannel.lfoRate, s.ctx.currentTime)
-    lfoGain.gain.setValueAtTime(210, s.ctx.currentTime)
-    lfo.connect(lfoGain)
-    lfoGain.connect(filter.frequency)
-    lfo.start()
-
-    const analyser = s.ctx.createAnalyser()
-    analyser.fftSize = 256
-    analyser.smoothingTimeConstant = 0.82
-
-    filter.connect(master)
-    master.connect(analyser)
-    analyser.connect(s.ctx.destination)
-
-    const oscs = targetChannel.chord.map((freq, idx) => {
-      const osc = s.ctx.createOscillator()
-      const oscGain = s.ctx.createGain()
-      osc.type = idx % 2 === 0 ? 'sine' : 'triangle'
-      osc.frequency.setValueAtTime(freq, s.ctx.currentTime)
-      osc.detune.setValueAtTime((idx - 1.5) * 4.5, s.ctx.currentTime)
-      oscGain.gain.setValueAtTime(0.28 / targetChannel.chord.length, s.ctx.currentTime)
-      osc.connect(oscGain)
-      oscGain.connect(filter)
-      osc.start()
-      return osc
-    })
-
-    s.master = master
-    s.analyser = analyser
-    s.oscs = oscs
-    s.lfo = lfo
-    s.running = true
-  }, [muted, volume])
-
-  useEffect(() => () => {
-    clearRetry()
-    stopSynth()
-    if (rafRef.current) cancelAnimationFrame(rafRef.current)
-    if (synthRef.current.ctx) {
-      synthRef.current.ctx.close().catch(() => {})
-    }
-  }, [clearRetry, stopSynth])
-
-  // Sync synth volume smoothly
   useEffect(() => {
-    const s = synthRef.current
-    if (s.running && s.master && s.ctx) {
-      const target = muted ? 0.0001 : Math.max(0.0001, (volume / 100) * 0.16)
-      s.master.gain.setTargetAtTime(target, s.ctx.currentTime, 0.05)
-    }
-  }, [muted, volume])
-
-  // Live Canvas Visualizer (spectrum bars + waveform oscilloscope)
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx2d = canvas.getContext('2d')
-    if (!ctx2d) return
-
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    let tick = 0
-
-    function drawFrame() {
-      const width = canvas.width
-      const height = canvas.height
-      ctx2d.clearRect(0, 0, width, height)
-
-      const barsCount = 34
-      const barGap = 4
-      const barWidth = (width - barGap * (barsCount - 1)) / barsCount
-      const barAreaHeight = height * 0.48
-      const waveCenterY = height * 0.78
-
-      const s = synthRef.current
-      let freqData = null
-      let timeData = null
-      if (phase === 'playing' && s.running && s.analyser) {
-        freqData = new Uint8Array(s.analyser.frequencyBinCount)
-        timeData = new Uint8Array(s.analyser.fftSize)
-        s.analyser.getByteFrequencyData(freqData)
-        s.analyser.getByteTimeDomainData(timeData)
-      }
-
-      // Draw spectrum bars
-      for (let i = 0; i < barsCount; i++) {
-        let norm = 0.12
-        if (phase === 'playing') {
-          if (freqData) {
-            const bin = Math.min(freqData.length - 1, Math.floor((i / barsCount) * (freqData.length * 0.55)))
-            const raw = freqData[bin] / 255
-            const shape = Math.sin(((i + 0.5) / barsCount) * Math.PI)
-            norm = Math.max(0.14, Math.min(0.96, raw * 1.15 + shape * 0.18 + Math.sin(tick * 0.07 + i * 0.5) * 0.08))
-          } else if (!reducedMotion) {
-            const shape = Math.sin(((i + 0.5) / barsCount) * Math.PI)
-            norm = Math.max(0.14, Math.min(0.92, (0.28 + 0.52 * shape) + Math.sin(tick * 0.09 + i * 0.65) * 0.22 + Math.cos(tick * 0.05 - i * 0.35) * 0.12))
-          } else {
-            norm = 0.3 + 0.35 * Math.sin(((i + 0.5) / barsCount) * Math.PI)
-          }
-        } else {
-          const shape = Math.sin(((i + 0.5) / barsCount) * Math.PI)
-          norm = 0.08 + shape * 0.18
-        }
-
-        const bh = Math.max(4, norm * barAreaHeight)
-        const x = i * (barWidth + barGap)
-        const y = barAreaHeight - bh
-        const grad = ctx2d.createLinearGradient(0, y, 0, barAreaHeight)
-        if (phase === 'playing') {
-          grad.addColorStop(0, '#D8C2FF')
-          grad.addColorStop(0.55, '#9B6BFF')
-          grad.addColorStop(1, 'rgba(109, 61, 242, 0.35)')
-        } else if (phase === 'error') {
-          grad.addColorStop(0, 'rgba(251, 113, 133, 0.65)')
-          grad.addColorStop(1, 'rgba(251, 113, 133, 0.16)')
-        } else {
-          grad.addColorStop(0, 'rgba(167, 139, 250, 0.42)')
-          grad.addColorStop(1, 'rgba(109, 61, 242, 0.14)')
-        }
-        ctx2d.fillStyle = grad
-        ctx2d.beginPath()
-        ctx2d.roundRect(x, y, barWidth, bh, 3)
-        ctx2d.fill()
-      }
-
-      // Draw dual glowing oscilloscope waveform
-      const drawWave = (ampScale, color, lineWidth, phaseShift) => {
-        ctx2d.beginPath()
-        ctx2d.strokeStyle = color
-        ctx2d.lineWidth = lineWidth
-        const steps = 80
-        for (let i = 0; i <= steps; i++) {
-          const ratio = i / steps
-          const x = ratio * width
-          const envelope = Math.sin(ratio * Math.PI)
-          let offset = 0
-          if (phase === 'playing') {
-            if (timeData) {
-              const sampleIdx = Math.min(timeData.length - 1, Math.floor(ratio * timeData.length))
-              const sample = (timeData[sampleIdx] - 128) / 128
-              offset = (sample * 28 + Math.sin(ratio * 16 + tick * 0.1 + phaseShift) * 6) * envelope * ampScale
-            } else if (!reducedMotion) {
-              offset = (Math.sin(ratio * 18 + tick * 0.12 + phaseShift) * 14 + Math.cos(ratio * 9 - tick * 0.08) * 7) * envelope * ampScale
-            } else {
-              offset = Math.sin(ratio * 14 + phaseShift) * 10 * envelope * ampScale
-            }
-          } else {
-            offset = Math.sin(ratio * 10 + phaseShift) * 3.5 * envelope * ampScale
-          }
-          const y = waveCenterY + offset
-          if (i === 0) ctx2d.moveTo(x, y)
-          else ctx2d.lineTo(x, y)
-        }
-        ctx2d.stroke()
-      }
-
-      drawWave(0.65, 'rgba(155, 107, 255, 0.35)', 1.5, 1.3)
-      drawWave(1, phase === 'playing' ? '#C4A7FF' : 'rgba(167, 139, 250, 0.45)', 2.1, 0)
-
-      tick += 1
-      if (phase === 'playing' && !reducedMotion) {
-        rafRef.current = requestAnimationFrame(drawFrame)
-      }
-    }
-
-    drawFrame()
+    const player = audio.current
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      intent.current = false
+      attempt.current += 1
+      clearTimer()
+      player?.pause()
     }
-  }, [phase, channelIndex])
+  }, [clearTimer])
 
-  const startPlayback = useCallback(async ({ isRetry = false, targetIndex = channelIndex } = {}) => {
-    clearRetry()
-    const current = ++attempt.current
-    wantPlaying.current = true
-    const targetChannel = CHANNELS[targetIndex] || CHANNELS[0]
-    const shouldUseStream = targetIndex === 0 && Boolean(station?.streamUrl)
-
-    if (!shouldUseStream) {
-      if (audio.current && !audio.current.paused) audio.current.pause()
-      setPhase(isRetry ? 'reconnecting' : 'connecting')
-      setMessage(isRetry ? 'Reconectando audio de cabina…' : 'Iniciando sintetizador Web Audio…')
-      try {
-        await startSynth(targetChannel)
-        if (attempt.current !== current || !wantPlaying.current) return
-        hadPlayback.current = true
-        retryCount.current = 0
-        setPhase('playing')
-        setMessage('')
-      } catch {
-        if (attempt.current !== current || !wantPlaying.current) return
-        wantPlaying.current = false
-        setPhase('error')
-        setMessage('No pudimos iniciar el motor de audio en este navegador.')
-      }
+  function reconnect(current, delay = 2000) {
+    if (!intent.current || current !== attempt.current || timer.current !== null) return
+    if (retries.current >= MAX_RETRIES) {
+      intent.current = false
+      attempt.current += 1
+      audio.current?.pause()
+      setPhase('error')
+      setMessage('No pudimos conectar con la señal. Puedes reintentar ahora.')
       return
     }
+    const queued = ++attempt.current
+    retries.current += 1
+    setPhase('reconnecting')
+    setMessage(`Reconectando con la señal (intento ${retries.current} de ${MAX_RETRIES})…`)
+    timer.current = setTimeout(() => {
+      timer.current = null
+      if (intent.current && queued === attempt.current) void startPlayback(true)
+    }, delay)
+  }
 
-    stopSynth()
+  async function startPlayback(isRetry = false) {
     const player = audio.current
     if (!player) return
+    clearTimer()
+    const current = ++attempt.current
     setPhase(isRetry ? 'reconnecting' : 'connecting')
-    setMessage(isRetry ? 'Reconectando con la señal…' : 'Conectando con la señal…')
+    if (!isRetry) setMessage('Conectando con la señal…')
+    timer.current = setTimeout(() => {
+      timer.current = null
+      reconnect(current)
+    }, 12000)
     try {
       player.load()
       player.muted = muted
       player.volume = volume / 100
       await player.play()
-    } catch {
-      if (attempt.current !== current || !wantPlaying.current) return
-      wantPlaying.current = false
-      hadPlayback.current = false
-      setPhase('error')
-      setMessage('No pudimos conectar con la señal. Puedes reintentar ahora.')
-    }
-  }, [channelIndex, clearRetry, muted, startSynth, station?.streamUrl, stopSynth, volume])
-
-  const scheduleReconnect = useCallback(() => {
-    if (!wantPlaying.current) return
-    if (retryTimer.current) return
-    if (!hadPlayback.current || retryCount.current >= MAX_RETRIES) {
-      wantPlaying.current = false
-      hadPlayback.current = false
-      setPhase('error')
-      setMessage('Se perdió la conexión con la señal. Puedes reintentar ahora.')
-      return
-    }
-    retryCount.current += 1
-    const step = retryCount.current
-    setPhase('reconnecting')
-    setMessage(`Reconectando con la señal (intento ${step} de ${MAX_RETRIES})…`)
-    retryTimer.current = setTimeout(() => {
-      retryTimer.current = null
-      if (wantPlaying.current) void startPlayback({ isRetry: true })
-    }, step * 2000)
-  }, [startPlayback])
-
-  // Switch channels cleanly when user clicks a channel or signature-space button
-  const prevChannelRef = useRef(channelIndex)
-  const prevAutoNonceRef = useRef(autoPlayNonce)
-  useEffect(() => {
-    const channelChanged = prevChannelRef.current !== channelIndex
-    const forcedPlay = prevAutoNonceRef.current !== autoPlayNonce
-    prevChannelRef.current = channelIndex
-    prevAutoNonceRef.current = autoPlayNonce
-    if (!channelChanged && !forcedPlay) return
-    if (forcedPlay || wantPlaying.current || phase === 'playing') {
-      retryCount.current = 0
-      void startPlayback({ isRetry: false, targetIndex: channelIndex })
-    } else {
-      setPhase('idle')
+      if (!intent.current || current !== attempt.current) return
+      clearTimer()
+      retries.current = 0
+      setPhase('playing')
       setMessage('')
+    } catch (error) {
+      if (!intent.current || current !== attempt.current) return
+      if (timer.current === null) return
+      clearTimer()
+      if (error.name === 'NotAllowedError') {
+        intent.current = false
+        setPhase('error')
+        setMessage('Pulsa Reintentar para iniciar el audio en este navegador.')
+        return
+      }
+      reconnect(current)
     }
-  }, [autoPlayNonce, channelIndex, phase, startPlayback])
+  }
 
   function toggle() {
-    if (phase === 'playing' || phase === 'connecting' || phase === 'reconnecting' || synthRef.current.running || (audio.current && !audio.current.paused)) {
-      clearRetry()
-      wantPlaying.current = false
-      hadPlayback.current = false
-      retryCount.current = 0
+    if (intent.current) {
+      intent.current = false
       attempt.current += 1
-      stopSynth()
-      if (audio.current) audio.current.pause()
+      clearTimer()
+      audio.current?.pause()
       setPhase('idle')
       setMessage('')
       return
     }
-    const isRetry = phase === 'error'
-    retryCount.current = 0
-    void startPlayback({ isRetry, targetIndex: channelIndex })
+    intent.current = true
+    retries.current = 0
+    void startPlayback()
   }
 
   function handleVolumeChange(event) {
     const value = Number(event.target.value)
     setVolume(value)
-    const nextMuted = value === 0
-    setMuted(nextMuted)
+    setMuted(value === 0)
     if (audio.current) {
-      audio.current.muted = nextMuted
+      audio.current.muted = value === 0
       audio.current.volume = value / 100
     }
   }
 
   function toggleMute() {
     const nextMuted = !muted
+    const nextVolume = !nextMuted && volume === 0 ? 50 : volume
     setMuted(nextMuted)
+    setVolume(nextVolume)
     if (audio.current) {
       audio.current.muted = nextMuted
-      if (!nextMuted && volume === 0) {
-        setVolume(50)
-        audio.current.volume = 0.5
-      }
+      audio.current.volume = nextVolume / 100
     }
-  }
-
-  function stepChannel(delta) {
-    const next = (channelIndex + delta + CHANNELS.length) % CHANNELS.length
-    onSelectChannel(next)
   }
 
   const stateInfo = phaseMeta[phase] || phaseMeta.idle
@@ -566,57 +250,32 @@ function PlayerDeck({ station, channelIndex, onSelectChannel, autoPlayNonce }) {
           : 'Escuchar radio'
 
   return <section className="radio-deck" data-phase={phase} aria-label="Reproductor de SitreRadio">
-    {station?.streamUrl && <audio
+    {streamUrl && <audio
       ref={audio}
-      src={station.streamUrl}
+      src={streamUrl}
       preload="none"
       onPlaying={() => {
-        if (channelIndex !== 0) return
-        clearRetry()
-        hadPlayback.current = true
-        retryCount.current = 0
+        if (!intent.current) return
+        clearTimer()
+        retries.current = 0
         setPhase('playing')
         setMessage('')
       }}
       onWaiting={() => {
-        if (channelIndex === 0 && wantPlaying.current && hadPlayback.current) {
-          setPhase('reconnecting')
-          setMessage('Reconectando con la señal…')
-        }
+        if (intent.current && phase === 'playing') reconnect(attempt.current, 5000)
       }}
-      onStalled={() => {
-        if (channelIndex === 0 && wantPlaying.current && hadPlayback.current) scheduleReconnect()
-      }}
-      onPause={() => {
-        if (channelIndex === 0 && !wantPlaying.current) {
-          setPhase(currentPhase => (currentPhase === 'error' ? 'error' : 'idle'))
-        }
-      }}
-      onEnded={() => {
-        if (channelIndex === 0 && wantPlaying.current) scheduleReconnect()
-        else if (channelIndex === 0) setPhase('idle')
-      }}
+      onEnded={() => reconnect(attempt.current)}
       onError={() => {
-        if (channelIndex !== 0 || !attempt.current) return
-        if (wantPlaying.current && hadPlayback.current) {
-          scheduleReconnect()
-        } else {
-          clearRetry()
-          wantPlaying.current = false
-          hadPlayback.current = false
-          setPhase('error')
-          setMessage('No pudimos conectar con la señal. Puedes reintentar ahora.')
-        }
+        if (intent.current && phase === 'playing') reconnect(attempt.current)
       }}
     />}
 
-    {/* Header bar inspired by reference image 3 */}
     <div className="deck-topbar">
       <div className="deck-topbar-title">
         <span className={'deck-dot' + (verifiedLive || phase === 'playing' ? ' is-live' : '')} aria-hidden="true" />
-        <span>Reproductor Web Audio API</span>
+        <span>Radio en internet</span>
         <span className="deck-sep" aria-hidden="true">•</span>
-        <span>{verifiedLive ? 'En vivo' : usesLiveStream ? 'Señal directa' : 'Estudio digital'}</span>
+        <span>{verifiedLive ? 'En vivo' : streamUrl ? 'Señal directa' : 'Señal sin configurar'}</span>
       </div>
       <span className={'radio-phase radio-phase--' + stateInfo.tone}>{stateInfo.label}</span>
     </div>
@@ -637,49 +296,22 @@ function PlayerDeck({ station, channelIndex, onSelectChannel, autoPlayNonce }) {
       <div className="deck-stage-content">
         <div className="deck-stage-meta">
           <span className="deck-format-pill">
-            {usesLiveStream ? 'SEÑAL EN VIVO • STEREO' : 'AUDIO SINTETIZADO • STEREO 48kHz'}
+            {streamUrl ? 'SitreRadio' : 'Audio no disponible'}
           </span>
-        </div>
-
-        <div className="deck-visualizer-wrap">
-          <canvas
-            ref={canvasRef}
-            className="deck-canvas"
-            width="520"
-            height="136"
-            aria-hidden="true"
-          />
         </div>
 
         <div className="deck-transport-bar">
           <div className="deck-transport-buttons">
             <button
               type="button"
-              className="deck-step-btn"
-              aria-label="Canal anterior"
-              onClick={() => stepChannel(-1)}
-            >
-              <PrevIcon />
-            </button>
-
-            <button
-              type="button"
               className="radio-play-btn deck-play-circle"
               aria-label={buttonLabel}
               data-playing={phase === 'playing' ? 'true' : 'false'}
               aria-busy={isBusy || undefined}
+              disabled={!streamUrl}
               onClick={toggle}
             >
               {isBusy ? <SpinnerIcon /> : phase === 'playing' ? <PauseIcon /> : phase === 'error' ? <RetryIcon /> : <PlayIcon />}
-            </button>
-
-            <button
-              type="button"
-              className="deck-step-btn"
-              aria-label="Canal siguiente"
-              onClick={() => stepChannel(1)}
-            >
-              <NextIcon />
             </button>
 
             <span className="deck-action-caption" aria-hidden="true">{buttonLabel}</span>
@@ -718,10 +350,10 @@ function PlayerDeck({ station, channelIndex, onSelectChannel, autoPlayNonce }) {
     <div className="deck-footer">
       <div className="deck-now-playing">
         <p className="deck-on-air-line">
-          <span className="deck-on-air-tag">{verifiedLive ? 'EN VIVO:' : 'AL AIRE:'}</span>{' '}
+          <span className="deck-on-air-tag">{verifiedLive ? 'EN VIVO:' : 'ESTACIÓN:'}</span>{' '}
           <strong className="radio-track-title">{displayTitle}</strong>
         </p>
-        <p className="deck-track-sub">{displaySubtitle}</p>
+        <p className="deck-track-sub">{streamUrl ? station.name : 'La estación aún no ofrece una señal para reproducir.'}</p>
         {message && <p
           className={'radio-feedback' + (phase === 'error' ? ' radio-feedback--error' : '')}
           role={phase === 'error' ? 'alert' : 'status'}
@@ -731,27 +363,11 @@ function PlayerDeck({ station, channelIndex, onSelectChannel, autoPlayNonce }) {
         </p>}
       </div>
 
-      <div className="deck-channels-wrap">
-        <p className="deck-channels-heading">Selector de canales</p>
-        <div className="deck-channels" role="group" aria-label="Selector de canales">
-          {CHANNELS.map((item, idx) => (
-            <button
-              key={item.id}
-              type="button"
-              className={'deck-channel-btn' + (idx === channelIndex ? ' is-active' : '')}
-              aria-pressed={idx === channelIndex}
-              onClick={() => onSelectChannel(idx)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   </section>
 }
 
-function SignatureSpaces({ onTuneChannel }) {
+function SignatureSpaces() {
   return <section className="radio-section radio-spaces-section" aria-labelledby="spaces-heading">
     <div className="container">
       <div className="radio-section-head">
@@ -774,9 +390,7 @@ function SignatureSpaces({ onTuneChannel }) {
             <span className="radio-space-pill">Bóveda analógica</span>
             <h3>Clásicos y sesiones retro</h3>
             <p>Vinilos seleccionados, jazz aterciopelado, blues clásico y joyas atemporales con calidez de estudio.</p>
-            <button type="button" className="radio-space-btn" onClick={() => onTuneChannel(1)}>
-              Sintonizar Canal 2
-            </button>
+            <a className="radio-space-btn" href="#programas">Ver programas</a>
           </div>
         </article>
 
@@ -794,9 +408,7 @@ function SignatureSpaces({ onTuneChannel }) {
             <span className="radio-space-pill">Palabra y crónica</span>
             <h3>Voces, podcasts y entrevistas</h3>
             <p>Conversaciones cercanas con músicos independientes, colectivos culturales y creadores de la ciudad.</p>
-            <button type="button" className="radio-space-btn" onClick={() => onTuneChannel(2)}>
-              Sintonizar Canal 3
-            </button>
+            <a className="radio-space-btn" href="#programas">Ver programas</a>
           </div>
         </article>
       </div>
@@ -1109,16 +721,8 @@ function LiveShoutoutsWall() {
 
 export default function Radio({ portal }) {
   const [version, setVersion] = useState(0)
-  const [channelIndex, setChannelIndex] = useState(0)
-  const [autoPlayNonce, setAutoPlayNonce] = useState(0)
   const station = useResource('', request, version)
   const retry = useCallback(() => setVersion(number => number + 1), [])
-
-  const handleTuneChannel = useCallback(idx => {
-    setChannelIndex(idx)
-    setAutoPlayNonce(n => n + 1)
-    document.getElementById('reproductor')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [])
 
   const effectiveStation = station.data || {
     name: portal.name,
@@ -1138,23 +742,20 @@ export default function Radio({ portal }) {
           </div>
 
           {station.error && <div className="radio-api-banner" role="alert">
-            <span>La señal del servidor no respondió. Puedes reintentar o escuchar los canales de estudio.</span>
+            <span>La información de la estación no está disponible.</span>
             <button type="button" className="radio-ghost-btn" onClick={retry}>Reintentar API</button>
           </div>}
           {station.loading && version > 0 && <p className="radio-api-status" role="status">Reconectando con la estación…</p>}
         </div>
 
         <PlayerDeck
-          key={effectiveStation.streamUrl || 'synth-deck'}
+          key={effectiveStation.streamUrl || 'sin-senal'}
           station={effectiveStation}
-          channelIndex={channelIndex}
-          onSelectChannel={setChannelIndex}
-          autoPlayNonce={autoPlayNonce}
         />
       </div>
     </section>
 
-    <SignatureSpaces onTuneChannel={handleTuneChannel} />
+    <SignatureSpaces />
     <Week />
     <ProgramsSection />
     <StudioPresentersSection />
