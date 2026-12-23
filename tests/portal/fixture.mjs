@@ -140,7 +140,7 @@ export async function startPortal(t) {
       req.pipe(upstream)
       return
     }
-    const asset = /^\/(?:assets\/[\w.-]+|fonts\/[\w.-]+)$/.test(path)
+    const asset = /^\/(?:assets|fonts|images)\/[\w.-]+$/.test(path)
     if (!asset && !/^\/(?:radio|impresos|admin|revista(?:\/(?:archivo|comparte|boletines\/[a-z0-9-]+))?\/?|ciclismo(?:\/paseos\/[0-9a-f-]{36})?)?$/i.test(path)) {
       res.writeHead(404).end()
       return
@@ -148,7 +148,11 @@ export async function startPortal(t) {
     const filename = asset ? join(webDir,path) : join(webDir,'index.html')
     try {
       const bytes = await readFile(filename)
-      const type = filename.endsWith('.js') ? 'application/javascript' : filename.endsWith('.css') ? 'text/css' : 'text/html'
+      const staticTypes = {
+        js:'application/javascript',css:'text/css',woff2:'font/woff2',
+        webp:'image/webp',jpg:'image/jpeg',png:'image/png',
+      }
+      const type = staticTypes[filename.split('.').at(-1)] || 'text/html'
       res.writeHead(200,{'Content-Type':type}).end(bytes)
     } catch { res.writeHead(404).end() }
   })

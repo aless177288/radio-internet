@@ -56,9 +56,12 @@ export default function Printing() {
   return <>
       <Content resource={page}>{({ profile,categorias,servicios,portafolio }) => <>
         <section className="printing-hero">
-          <h1>{profile.name}</h1>
-          {profile.description && <p>{profile.description}</p>}
-          <nav aria-label="Impresos"><a href="#catalogo">Catálogo</a><a href="#portafolio">Portafolio</a><a href="#contacto">Contacto</a></nav>
+          <div className="printing-hero-photo" aria-hidden="true" />
+          <div className="printing-hero-copy">
+            <h1>{profile.name}</h1>
+            {profile.description && <p>{profile.description}</p>}
+            <nav aria-label="Impresos"><a href="#catalogo">Catálogo</a><a href="#portafolio">Portafolio</a><a href="#contacto">Contacto</a></nav>
+          </div>
         </section>
         <Catalog categories={categorias} services={servicios} />
         <Portfolio projects={portafolio} />

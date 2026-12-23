@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { api } from './api.js'
 import { Content, useResource } from './panel-resource.jsx'
 import { dateLabel, days, intervalLabel, kinds, offsetDay } from './radio-format.js'
+import Lake from './Lake.jsx'
 import './radio.css'
 
 const request = (path, options) => api('radio' + path, options)
@@ -280,19 +281,7 @@ function PlayerDeck({ station }) {
       <span className={'radio-phase radio-phase--' + stateInfo.tone}>{stateInfo.label}</span>
     </div>
 
-    {/* Visual Stage with Image 1 (pexels.jpg) + Live Spectrum & Waveform + Transport */}
     <div className="deck-stage">
-      <div className="deck-stage-backdrop" aria-hidden="true">
-        <img
-          src="/images/pexels.jpg"
-          width="1920"
-          height="1272"
-          fetchPriority="high"
-          alt=""
-        />
-        <div className="deck-stage-scrim" />
-      </div>
-
       <div className="deck-stage-content">
         <div className="deck-stage-meta">
           <span className="deck-format-pill">
@@ -735,18 +724,19 @@ export default function Radio({ portal }) {
     <section className="radio-hero" id="reproductor" aria-labelledby="station-name">
       <div className="container radio-hero-layout">
         <div className="radio-hero-header">
+          <Lake />
           <div className="radio-hero-identity">
-            <p className="radio-kicker">Cabina digital • Transmisión online</p>
             <h1 id="station-name">{effectiveStation.name}</h1>
+            <p className="radio-hero-headline">Música para<br /><em>respirar.</em></p>
             {effectiveStation.description && <p className="lead radio-station-desc">{effectiveStation.description}</p>}
           </div>
-
-          {station.error && <div className="radio-api-banner" role="alert">
-            <span>La información de la estación no está disponible.</span>
-            <button type="button" className="radio-ghost-btn" onClick={retry}>Reintentar API</button>
-          </div>}
-          {station.loading && version > 0 && <p className="radio-api-status" role="status">Reconectando con la estación…</p>}
         </div>
+
+        {station.error && <div className="radio-api-banner" role="alert">
+          <span>La información de la estación no está disponible.</span>
+          <button type="button" className="radio-ghost-btn" onClick={retry}>Reintentar API</button>
+        </div>}
+        {station.loading && version > 0 && <p className="radio-api-status" role="status">Reconectando con la estación…</p>}
 
         <PlayerDeck
           key={effectiveStation.streamUrl || 'sin-senal'}

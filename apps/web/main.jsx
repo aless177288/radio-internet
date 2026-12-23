@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/inter'
 import './style.css'
 import Panel from './Panel.jsx'
 import Radio from './Radio.jsx'

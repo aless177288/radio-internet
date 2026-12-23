@@ -12,7 +12,12 @@ export default function PublicLayout({ portal, section, children }) {
     <a className="skip-link" href="#contenido">Ir al contenido</a>
     <div className="portal-header-wrap">
       <header className="portal-header container">
-        <a href="/" className="portal-brand">{portal.name}</a>
+        <a href="/" className="portal-brand">
+          <span className="portal-brand-mark" aria-hidden="true">
+            {[9,17,23,14,8].map(height => <i key={height} style={{ height }} />)}
+          </span>
+          {portal.name}
+        </a>
         <nav aria-label="Portal">
           {links.map(([key, label]) => <a key={key} href={'/' + key}
             aria-current={key === section ? 'page' : undefined}>{label}</a>)}
