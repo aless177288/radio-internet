@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { gsap } from 'gsap'
 import { api } from './api.js'
 import { Content, useResource } from './panel-resource.jsx'
 import { dateLabel, days, intervalLabel, kinds, offsetDay } from './radio-format.js'
-import Lake from './Lake.jsx'
 import StudioChat from './StudioChat.jsx'
 import './radio.css'
 
@@ -117,7 +117,59 @@ const phaseMeta = {
   error: { label: 'Error de conexión', tone: 'error' },
 }
 
+function NightPlazaScene({ playing, paused }) {
+  const scene = useRef(null)
+  const motion = useRef(null)
+
+  useLayoutEffect(() => {
+    const media = gsap.matchMedia()
+    media.add('(prefers-reduced-motion: no-preference)', () => {
+      const rings = scene.current?.querySelectorAll('.deck-wave-ring')
+      if (!rings?.length) return
+      const loop = gsap.timeline({
+        paused,
+        repeat: -1,
+      })
+      motion.current = loop
+      rings.forEach((ring, index) => {
+        loop.fromTo(
+          ring,
+          { scale: 0.72, opacity: 0.52, transformOrigin: '50% 50%' },
+          { scale: 1.32, opacity: 0, duration: 4.4, ease: 'sine.out' },
+          index * 1.1,
+        )
+      })
+      return () => { motion.current = null }
+    }, scene)
+    return () => media.revert()
+  }, [])
+
+  useEffect(() => {
+    motion.current?.paused(paused)
+  }, [paused])
+
+  return <div ref={scene} className={'deck-hero-bg' + (playing ? ' is-playing' : '')} aria-hidden="true">
+    <img
+      className="deck-hero-photo"
+      src="/images/anahuac-noche.jpg"
+      width="1024"
+      height="767"
+      fetchPriority="high"
+      alt=""
+    />
+    <svg className="deck-hero-rings" viewBox="0 0 360 360" fill="none">
+      <circle className="deck-wave-ring" cx="180" cy="180" r="68" stroke="rgba(251, 191, 36, 0.55)" strokeWidth="1.35" />
+      <circle className="deck-wave-ring" cx="180" cy="180" r="102" stroke="rgba(191, 219, 254, 0.45)" strokeWidth="1.2" />
+      <circle className="deck-wave-ring" cx="180" cy="180" r="136" stroke="rgba(251, 191, 36, 0.35)" strokeWidth="1.05" />
+      <circle cx="180" cy="180" r="66" stroke="rgba(251, 191, 36, 0.22)" strokeWidth="1" />
+      <circle cx="180" cy="180" r="106" stroke="rgba(191, 219, 254, 0.16)" strokeWidth="1" />
+    </svg>
+    <div className="deck-hero-scrim" />
+  </div>
+}
+
 function PlayerDeck({ station }) {
+  const [motionPaused, setMotionPaused] = useState(false)
   const audio = useRef(null)
   const intent = useRef(false)
   const attempt = useRef(0)
@@ -251,7 +303,7 @@ function PlayerDeck({ station }) {
           ? 'Reintentar'
           : 'Escuchar radio'
 
-  return <section className="radio-deck" data-phase={phase} aria-label="Reproductor de SitreRadio">
+  return <section className="radio-deck radio-deck--hero" data-phase={phase} aria-label="Reproductor de SitreRadio">
     {streamUrl && <audio
       ref={audio}
       src={streamUrl}
@@ -272,6 +324,8 @@ function PlayerDeck({ station }) {
       }}
     />}
 
+    <NightPlazaScene playing={phase === 'playing'} paused={motionPaused} />
+
     <div className="deck-topbar">
       <div className="deck-topbar-title">
         <span className={'deck-dot' + (verifiedLive || phase === 'playing' ? ' is-live' : '')} aria-hidden="true" />
@@ -279,17 +333,44 @@ function PlayerDeck({ station }) {
         <span className="deck-sep" aria-hidden="true">•</span>
         <span>{verifiedLive ? 'En vivo' : streamUrl ? 'Señal directa' : 'Señal sin configurar'}</span>
       </div>
-      <span className={'radio-phase radio-phase--' + stateInfo.tone}>{stateInfo.label}</span>
+      <div className="deck-topbar-actions">
+        <span className={'radio-phase radio-phase--' + stateInfo.tone}>{stateInfo.label}</span>
+        <button
+          type="button"
+          className="radio-lake-motion"
+          onClick={() => setMotionPaused(value => !value)}
+          aria-label={motionPaused ? 'Reanudar animación del paisaje' : 'Pausar animación del paisaje'}
+        >
+          <span aria-hidden="true" className={motionPaused ? 'play-icon' : 'pause-icon'} />
+        </button>
+      </div>
     </div>
 
-    <div className="deck-stage">
-      <div className="deck-stage-content">
-        <div className="deck-stage-meta">
-          <span className="deck-format-pill">
-            {streamUrl ? 'SitreRadio' : 'Audio no disponible'}
-          </span>
-        </div>
+    <div className="deck-hero-main">
+      <div className="deck-hero-logo">
+        <img
+          src="/images/sitreradio-logo.png"
+          width="700"
+          height="745"
+          alt="Logo de Sitreradio"
+        />
+      </div>
 
+      <div className="deck-hero-identity">
+        <div className="deck-hero-station-row">
+          <span className="deck-hero-eyebrow">{verifiedLive ? 'En vivo:' : 'Estación:'}</span>
+          <h1 id="station-name">{station.name}</h1>
+        </div>
+        <p className="radio-hero-headline">Llegando<br /><em>más allá.</em></p>
+        {displayTitle && displayTitle !== station.name && <p className="deck-hero-now-playing">
+          <span>Al aire:</span> <strong>{displayTitle}</strong>
+        </p>}
+        {station.description && <p className="lead radio-station-desc">{station.description}</p>}
+      </div>
+    </div>
+
+    <div className="deck-player-wrap">
+      <div className="deck-player-bar">
         <div className="deck-transport-bar">
           <div className="deck-transport-buttons">
             <button
@@ -333,17 +414,16 @@ function PlayerDeck({ station }) {
             <output className="radio-volume-value num" htmlFor={volumeId}>{effectiveVolume}&nbsp;%</output>
           </div>
         </div>
-      </div>
-    </div>
 
-    {/* Bottom Now Playing + Channel Selector (Reference image 3) */}
-    <div className="deck-footer">
-      <div className="deck-now-playing">
-        <p className="deck-on-air-line">
-          <span className="deck-on-air-tag">{verifiedLive ? 'EN VIVO:' : 'ESTACIÓN:'}</span>{' '}
-          <strong className="radio-track-title">{displayTitle}</strong>
-        </p>
-        <p className="deck-track-sub">{streamUrl ? station.name : 'La estación aún no ofrece una señal para reproducir.'}</p>
+        <div className="deck-stage-meta">
+          <span className="deck-format-pill">
+            {streamUrl ? station.name : 'Audio no disponible'}
+          </span>
+        </div>
+      </div>
+
+      {(!streamUrl || message) && <div className="deck-feedback-row">
+        {!streamUrl && <p className="deck-track-sub">La estación aún no ofrece una señal para reproducir.</p>}
         {message && <p
           className={'radio-feedback' + (phase === 'error' ? ' radio-feedback--error' : '')}
           role={phase === 'error' ? 'alert' : 'status'}
@@ -351,8 +431,7 @@ function PlayerDeck({ station }) {
         >
           {message}
         </p>}
-      </div>
-
+      </div>}
     </div>
   </section>
 }
@@ -724,15 +803,6 @@ export default function Radio({ portal }) {
   return <>
     <section className="radio-hero" id="reproductor" aria-labelledby="station-name">
       <div className="container radio-hero-layout">
-        <div className="radio-hero-header">
-          <Lake />
-          <div className="radio-hero-identity">
-            <h1 id="station-name">{effectiveStation.name}</h1>
-            <p className="radio-hero-headline">Música para<br /><em>respirar.</em></p>
-            {effectiveStation.description && <p className="lead radio-station-desc">{effectiveStation.description}</p>}
-          </div>
-        </div>
-
         {station.error && <div className="radio-api-banner" role="alert">
           <span>La información de la estación no está disponible.</span>
           <button type="button" className="radio-ghost-btn" onClick={retry}>Reintentar API</button>
