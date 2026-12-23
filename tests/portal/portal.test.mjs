@@ -539,3 +539,56 @@ test('revista: lectura, portada, publicación y revisión privada', {timeout:600
   await call(editor + '/aportes/' + contribution.id + '/revision',200,{session,method:'PUT'})
   assert.deepEqual((await call(editor + '/aportes',200,{session})).body,[])
 })
+
+test('chat privado: recepción automática y estado de lectura', {timeout:60000}, async t => {
+  const {call,login,root} = await startPortal(t)
+  const inbox = adminPath + '/chat'
+  const send = '/api/v1/chat/mensajes'
+  const admin = await login(adminEmail,password)
+  await call(inbox,401)
+  await call(send,404)
+  await call(send,403,{body:{name:'Oyente',message:'Hola'},headers:{Origin:'https://example.test'}})
+  await call(send,400,{body:{name:'Oyente',message:'  '}})
+  await call(send,400,{body:{name:'Oyente',message:'a'.repeat(501)}})
+  const {body:account} = await call(adminPath + '/usuarios',201,{session:admin,body:{
+    name:'Operador',email:'operador-chat@example.test',password:userPassword,
+  }})
+  const {body:roles} = await call(adminPath + '/roles',200,{session:admin})
+  await call(adminPath + '/usuarios/' + account.id + '/roles',204,{session:admin,method:'PUT',
+    body:{roleIds:[roles.find(role => role.code === 'radio').id]}})
+  const radioOperator = await login('operador-chat@example.test',userPassword)
+  await call(inbox,403,{session:radioOperator})
+
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']})
+  try {
+    const panel = await browser.newPage()
+    await panel.goto(root + '/admin')
+    await panel.getByLabel('Correo').fill(adminEmail)
+    await panel.getByLabel('Contraseña').fill(password)
+    await panel.getByRole('button',{name:'Iniciar sesión'}).click()
+    await panel.getByRole('button',{name:'Chat',exact:true}).click()
+    await panel.getByText('Aún no hay mensajes en esta página.').waitFor()
+
+    const listener = await browser.newPage({viewport:{width:390,height:844}})
+    await listener.goto(root + '/radio')
+    await listener.getByText('Escribir a cabina',{exact:true}).click()
+    await listener.getByLabel('Tu nombre',{exact:true}).fill('Oyente de prueba')
+    await listener.getByLabel('Mensaje para cabina').fill('Saludos a la cabina desde Anáhuac.')
+    await listener.getByRole('button',{name:'Enviar mensaje'}).click()
+    await listener.getByText('Mensaje enviado a cabina.').waitFor()
+    await listener.close()
+
+    const message = panel.getByRole('listitem').filter({hasText:'Saludos a la cabina desde Anáhuac.'})
+    await message.waitFor()
+    await message.getByRole('button',{name:'Marcar como leído'}).click()
+    await message.getByText('Leído',{exact:true}).waitFor()
+  } finally { await browser.close() }
+
+  const {body:state} = await call(inbox,200,{session:admin})
+  assert(state.messages[0].readAt)
+  await call(inbox + '/' + state.messages[0].id + '/lectura',403,{
+    method:'PUT',session:admin,headers:{'X-CSRF-Token':'invalid'},
+  })
+  for (let sent = 1; sent < 30; sent++) await call(send,201,{body:{name:'Oyente',message:'Prueba de límite'}})
+  await call(send,429,{body:{name:'Oyente',message:'Prueba de límite'}})
+})

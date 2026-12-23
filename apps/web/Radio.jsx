@@ -3,6 +3,7 @@ import { api } from './api.js'
 import { Content, useResource } from './panel-resource.jsx'
 import { dateLabel, days, intervalLabel, kinds, offsetDay } from './radio-format.js'
 import Lake from './Lake.jsx'
+import StudioChat from './StudioChat.jsx'
 import './radio.css'
 
 const request = (path, options) => api('radio' + path, options)
@@ -742,6 +743,7 @@ export default function Radio({ portal }) {
           key={effectiveStation.streamUrl || 'sin-senal'}
           station={effectiveStation}
         />
+        <StudioChat />
       </div>
     </section>
 
