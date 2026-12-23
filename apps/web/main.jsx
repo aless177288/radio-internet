@@ -5,6 +5,7 @@ import Panel from './Panel.jsx'
 import Radio from './Radio.jsx'
 import Printing from './Printing.jsx'
 import Cycling from './Cycling.jsx'
+import Magazine from './Magazine.jsx'
 import PublicLayout from './PublicLayout.jsx'
 import { api } from './api.js'
 
@@ -167,15 +168,16 @@ function App() {
   }, [])
   const path = location.pathname
   const ride = /^\/ciclismo\/paseos\/([0-9a-f-]{36})$/i.exec(path)
-  const section = path === '/impresos' ? 'impresos' : path === '/ciclismo' || ride ? 'ciclismo' : 'radio'
-  const titles = { radio:'Radio',impresos:'Impresos',ciclismo:'Ciclismo' }
+  const magazine = path === '/revista' || path.startsWith('/revista/')
+  const section = magazine ? 'revista' : path === '/impresos' ? 'impresos' : path === '/ciclismo' || ride ? 'ciclismo' : 'radio'
+  const titles = { radio:'Radio',impresos:'Impresos',ciclismo:'Ciclismo',revista:'Revista Anáhuac Magazzine' }
   const pageTitle = path === '/admin' ? 'Administración' : titles[section]
   useEffect(() => { document.title = pageTitle + ' · ' + portal.name }, [pageTitle,portal.name])
 
   if (path === '/admin') return <Access portal={portal} setPortal={setPortal} />
   return <PublicLayout portal={portal} section={section}>
     {section === 'impresos' ? <Printing /> : section === 'ciclismo'
-      ? <Cycling rideId={ride?.[1]} /> : <Radio portal={portal} />}
+      ? <Cycling rideId={ride?.[1]} /> : section === 'revista' ? <Magazine /> : <Radio portal={portal} />}
   </PublicLayout>
 }
 

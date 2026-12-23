@@ -140,8 +140,8 @@ export async function startPortal(t) {
       req.pipe(upstream)
       return
     }
-    const asset = /^\/assets\/[\w.-]+$/.test(path)
-    if (!asset && !/^\/(?:radio|impresos|admin|ciclismo(?:\/paseos\/[0-9a-f-]{36})?)?$/i.test(path)) {
+    const asset = /^\/(?:assets\/[\w.-]+|fonts\/[\w.-]+)$/.test(path)
+    if (!asset && !/^\/(?:radio|impresos|admin|revista(?:\/(?:archivo|comparte|boletines\/[a-z0-9-]+))?\/?|ciclismo(?:\/paseos\/[0-9a-f-]{36})?)?$/i.test(path)) {
       res.writeHead(404).end()
       return
     }

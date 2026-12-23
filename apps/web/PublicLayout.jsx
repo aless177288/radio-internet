@@ -4,6 +4,7 @@ const links = [
   ['radio', 'Radio'],
   ['impresos', 'Impresos'],
   ['ciclismo', 'Ciclismo'],
+  ['revista', 'Revista'],
 ]
 
 export default function PublicLayout({ portal, section, children }) {

@@ -5,15 +5,20 @@ import { Content, Status, useAction, useResource } from './panel-resource.jsx'
 import RadioAdmin from './RadioAdmin.jsx'
 import PrintingAdmin from './PrintingAdmin.jsx'
 import CyclingAdmin from './CyclingAdmin.jsx'
+import MagazineAdmin from './MagazineAdmin.jsx'
 
 const labels = {
   'users.read':'Consultar usuarios', 'users.manage':'Gestionar usuarios', 'roles.manage':'Gestionar roles',
   'settings.manage':'Editar configuración', 'audit.read':'Consultar auditoría',
   'radio.manage':'Gestionar radio', 'radio.metrics.read':'Consultar estadísticas de radio', 'radio.publish':'Publicar radio',
   'printing.manage':'Gestionar impresos', 'printing.publish':'Publicar impresos',
+  'magazine.manage':'Gestionar revista', 'magazine.publish':'Publicar revista',
   'cycling.manage':'Gestionar paseos', 'cycling.publish':'Publicar paseos',
 }
 const actions = {
+  'magazine.article.created':'Boletín creado', 'magazine.article.updated':'Boletín actualizado',
+  'magazine.article.publication':'Publicación de boletín actualizada', 'magazine.cover.updated':'Portada actualizada',
+  'magazine.media.uploaded':'Imagen de la revista cargada', 'magazine.contribution.reviewed':'Aporte revisado',
   'auth.login':'Inicio de sesión', 'auth.logout':'Cierre de sesión', 'auth.password_reset':'Restablecimiento de contraseña',
   'auth.recovery_code.used':'Uso de código de recuperación', 'auth.totp.enabled':'TOTP activado',
   'auth.totp.disabled':'TOTP desactivado', 'users.bootstrap':'Alta del superadministrador',
@@ -39,6 +44,7 @@ const actions = {
 const pageSize = 25
 const sections = [
   { id:'account', name:'Mi cuenta' }, { id:'radio', name:'Radio', grants:['radio.manage','radio.metrics.read'] }, { id:'printing', name:'Impresos', grant:'printing.manage' }, { id:'cycling', name:'Ciclismo', grant:'cycling.manage' }, { id:'users', name:'Usuarios', grant:'users.read' },
+  { id:'magazine', name:'Revista', grant:'magazine.manage' },
   { id:'roles', name:'Roles y permisos', grant:'roles.manage' },
   { id:'audit', name:'Auditoría', grant:'audit.read' },
   { id:'settings', name:'Configuración', grant:'settings.manage' },
@@ -297,6 +303,7 @@ export default function Panel({ session, refreshSession, logout, busy, children,
         {active === 'radio' && <RadioAdmin request={request} permissions={session.permissions} />}
         {active === 'printing' && <PrintingAdmin request={request} permissions={session.permissions} />}
         {active === 'cycling' && <CyclingAdmin request={request} permissions={session.permissions} />}
+        {active === 'magazine' && <MagazineAdmin request={request} permissions={session.permissions} />}
         {active === 'users' && <Users request={request} session={session} refreshSession={refreshSession} />}
         {active === 'roles' && <Roles request={request} refreshSession={refreshSession} />}
         {active === 'audit' && <Audit request={request} timezone={portal.timezone} />}

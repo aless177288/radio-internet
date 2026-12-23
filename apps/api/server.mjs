@@ -3,6 +3,7 @@ import pg from 'pg'
 import { enableAuth } from './auth.mjs'
 import { enableAuthorization } from './authorization.mjs'
 import { enableCycling } from './cycling.mjs'
+import { enableMagazine } from './magazine.mjs'
 import { diskMedia, enablePublicMedia } from './media.mjs'
 import { enablePrinting } from './printing.mjs'
 import { enableRadio } from './radio.mjs'
@@ -34,12 +35,13 @@ const storage = await diskMedia(db)
 enablePublicMedia(app, db, storage)
 await enablePrinting(app, db, guard, storage)
 await enableCycling(app, db, guard, storage)
+await enableMagazine(app, db, guard, storage)
 
 app.get('/health/live', async () => ({ status: 'ok' }))
 app.get('/health/ready', async (request, reply) => {
   try {
     const { rows } = await db.query('SELECT name FROM schema_migrations ORDER BY id DESC LIMIT 1')
-    if (rows[0]?.name === '1765756800000_cycling') return { status: 'ready' }
+    if (rows[0]?.name === '1765843200000_magazine') return { status: 'ready' }
     request.log.warn('Expected database migration is missing')
   } catch (error) {
     request.log.warn({ code: error.code }, 'Database readiness check failed')

@@ -1,0 +1,93 @@
+.magazine {
+  --magazine-sky: #c2daed;
+  --magazine-paper: #f6ebd3;
+  --magazine-ink: #28465d;
+  --magazine-olive: #555a44;
+  --magazine-clay: #a05243;
+  --magazine-line: #cfc3a8;
+  --magazine-display: Georgia, 'Times New Roman', serif;
+  color: var(--magazine-ink);
+  background: var(--magazine-paper);
+}
+.magazine-wrap { width: min(100% - 3rem, 68rem); margin-inline: auto; min-width: 0; }
+.magazine-masthead {
+  background: var(--magazine-sky);
+  border-bottom: 1px solid #9cb5c7;
+  padding-top: clamp(2rem, 6vw, 4.75rem);
+  text-align: center;
+}
+.magazine-location {
+  margin-inline: auto;
+  font-size: .74rem;
+  color: var(--magazine-ink);
+  font-weight: 700;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+}
+.magazine h1, .magazine h2, .magazine h3 {
+  max-width: none;
+  font-family: var(--magazine-display);
+  letter-spacing: -.035em;
+  line-height: 1.06;
+}
+.magazine h1 { font-size: clamp(2.3rem, 6.7vw, 5.65rem); margin: .5rem 0 1.65rem; }
+.magazine h1 a, .magazine h2 a, .magazine h3 a { text-decoration: none; }
+.magazine h1 span { font-style: italic; font-weight: 400; }
+.magazine-masthead nav {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .2rem clamp(.8rem,4vw,2.5rem);
+  border-top: 1px solid #9cb5c7;
+  margin: 0 auto;
+}
+.magazine-masthead nav a { padding: .85rem .15rem; font-size: .92rem; font-weight: 650; text-decoration: none; }
+.magazine-masthead nav a[aria-current] { box-shadow: inset 0 -2px var(--magazine-clay); }
+.magazine a:hover { text-decoration: underline; }
+.magazine-content { padding-block: clamp(1.5rem,3vw,2.75rem) clamp(2.5rem,7vw,5rem); }
+.magazine figure { margin: 0; }
+.magazine-cover { padding-bottom: 1.2rem; border-bottom: 1px solid var(--magazine-line); }
+.magazine-cover img { display: block; width: 100%; height: auto; max-height: 45rem; object-fit: contain; background: #e4d7bc; }
+.magazine figcaption { font-size: .83rem; margin-top: .5rem; color: var(--magazine-olive); }
+.magazine-cover figcaption { display: flex; justify-content: space-between; gap: .5rem 1.5rem; flex-wrap: wrap; }
+.magazine-feature { display: grid; grid-template-columns: minmax(0,2.35fr) minmax(13rem,1fr); gap: clamp(1.5rem,5vw,4.25rem); align-items: center; padding-block: clamp(1.75rem,4vw,3.25rem); border-bottom: 1px solid var(--magazine-line); }
+.magazine-feature h2 { font-size: clamp(2.55rem,5.7vw,4.95rem); margin-block: .45rem .7rem; }
+.magazine-feature p { font-size: clamp(1.05rem,2vw,1.23rem); margin-bottom: 1.15rem; }
+.magazine-category { color: var(--magazine-clay); font-size: .75rem; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+.magazine-index { border-inline-start: 1px solid var(--magazine-line); padding-inline-start: clamp(1.25rem,3vw,2rem); }
+.magazine-index h3 { font-size: 1.55rem; padding-bottom: .7rem; }
+.magazine-index > a { display: flex; justify-content: space-between; gap: 1rem; text-decoration: none; border-top: 1px solid var(--magazine-line); padding-block: .6rem; }
+.magazine-button { display: inline-flex; width: fit-content; gap: 1rem; align-items: center; justify-content: center; background: var(--magazine-ink); color: #fff9ea; border: 1px solid var(--magazine-ink); padding: .62rem 1rem; text-decoration: none; font-weight: 700; font-size: .93rem; border-radius: 3px; cursor: pointer; }
+.magazine-button:hover { background: #365a71; }
+.magazine-button:disabled { opacity: .7; cursor: wait; }
+.magazine a:focus-visible, .magazine button:focus-visible, .magazine :is(input, select, textarea):focus-visible { outline: 2px solid var(--magazine-ink); outline-offset: 3px; }
+.magazine-invitation { margin-top: 2rem; background: var(--magazine-sky); padding: clamp(1.25rem,4vw,2.35rem); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.magazine-invitation h2, .magazine-latest h2 { font-size: clamp(1.7rem,4vw,2.45rem); margin-bottom: .4rem; }
+.magazine-latest { padding-block: 2rem 0; }
+.magazine-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: 1.1rem; }
+.magazine-card { border: 1px solid var(--magazine-line); background: #fff7e6; overflow: hidden; }
+.magazine-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.magazine-card > div { padding: 1rem; }
+.magazine-card h3 { font-size: 1.6rem; margin-block: .3rem .5rem; }
+.magazine-section { padding-block: .5rem 1.75rem; }
+.magazine-section > h2 { font-size: clamp(2.45rem,5vw,4.3rem); margin: .35rem 0 1rem; }
+.magazine-form { display: grid; gap: 1rem; margin-block: 1.15rem 1.65rem; }
+.magazine-form label { display: grid; gap: .33rem; font-size: .93rem; font-weight: 700; }
+.magazine-form :is(input,select,textarea) { width: 100%; min-width: 0; color: var(--magazine-ink); background: #fff8e9; border: 1px solid #8c8d78; border-radius: 3px; padding: .58rem .7rem; font-weight: 400; }
+.magazine-search { grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto; align-items: end; }
+.magazine-contribution { max-width: 42rem; }
+.magazine-pager, .magazine-story-links { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin-top: 1.4rem; }
+.magazine-story { max-width: 52rem; margin-inline: auto; }
+.magazine-deck { font-size: 1.22rem; margin-bottom: .6rem; }
+.magazine-credit { color: var(--magazine-olive); font-size: .9rem; }
+.magazine-prose { display: grid; gap: 1rem; margin-top: 1.75rem; font-size: 1.05rem; line-height: 1.72; white-space: pre-line; }
+.magazine-prose h3 { margin-top: .3rem; font-size: 1.72rem; }
+.magazine-gallery { margin-top: 1.35rem; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 1rem; }
+.magazine-gallery img { width: 100%; object-fit: contain; max-height: 35rem; }
+.magazine-footer { background: var(--magazine-sky); }
+.magazine-footer > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding-block: 1rem; font-size: .86rem; }
+@media (max-width: 42rem) {
+  .magazine-wrap { width: calc(100% - 2rem); }
+  .magazine-feature, .magazine-search { grid-template-columns: minmax(0,1fr); }
+  .magazine-index { border-inline-start: 0; padding-inline-start: 0; }
+}

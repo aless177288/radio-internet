@@ -474,3 +474,60 @@ test('portal completo: navegación, acceso, radio, impresos, ciclismo y persiste
   assert.equal(after.status,200)
   assert.deepEqual(Buffer.from(await after.arrayBuffer()),originalImage)
 })
+
+test('revista: lectura, portada, publicación y revisión privada', {timeout:60000}, async t => {
+  const {call,login,root,origin} = await startPortal(t)
+  const prefix = '/api/v1/revista'
+  const editor = '/api/v1/admin/revista'
+  const {body:seed} = await call(prefix + '/boletines?q=anaHUac',200)
+  assert.equal(seed.articles[0].slug,'revolucionarios-de-anahuac')
+  await call(editor + '/boletines',401)
+  const session = await login(adminEmail,password)
+  const picture = await sharp({create:{width:90,height:60,channels:3,background:'#c2daed'}}).png().toBuffer()
+  const upload = await fetch(root + editor + '/media?filename=prueba.png',{
+    method:'POST',body:picture,headers:{
+      ...origin,Cookie:session.cookie,'X-CSRF-Token':session.csrf,'Content-Type':'application/octet-stream',
+    },
+  })
+  assert.equal(upload.status,201)
+  const {id:imageId} = await upload.json()
+  const imageUrl = root + '/api/v1/media/' + imageId
+  assert.equal((await fetch(imageUrl)).status,404)
+  await call(editor + '/portada',200,{session,method:'PUT',body:{imageId,alt:'Foto de prueba',credit:'Archivo de prueba'}})
+  assert.equal((await fetch(imageUrl)).status,200)
+  const {body:article} = await call(editor + '/boletines',201,{session,body:{
+    title:'Plaza Rosita',slug:'plaza-rosita',category:'lugares',summary:'Un lugar de Anáhuac',body:'Texto del lugar.',
+    sourceUrl:'',credit:'Revista de prueba',photos:[{id:imageId,alt:'Foto de la plaza'}],
+  }})
+  await call(editor + '/portada',200,{session,method:'PUT',body:{imageId:null,alt:'',credit:''}})
+  assert.equal((await fetch(imageUrl)).status,404)
+  await call(prefix + '/boletines/plaza-rosita',404)
+  await call(editor + '/boletines/' + article.id + '/publicacion',200,{session,method:'PUT',body:{published:true}})
+  assert.equal((await fetch(imageUrl)).status,200)
+  await call(prefix + '/boletines/plaza-rosita',200)
+  await call(editor + '/portada',200,{session,method:'PUT',body:{imageId,alt:'Foto de prueba',credit:'Archivo de prueba'}})
+
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']})
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844}})
+    await page.goto(root + '/revista')
+    await page.getByRole('heading',{name:'Revista Anáhuac Magazzine'}).waitFor()
+    await page.getByRole('img',{name:'Foto de prueba'}).waitFor()
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.getByRole('link',{name:'Leer el boletín'}).click()
+    await page.getByRole('heading',{name:'Plaza Rosita'}).waitFor()
+    await page.getByRole('link',{name:'Comparte tu historia'}).click()
+    await page.getByLabel('Tu nombre').fill('Lector de prueba')
+    await page.getByLabel('Correo de contacto').fill('lector@example.test')
+    await page.getByLabel('Historia o descripción').fill('Recuerdo de la plaza.')
+    await page.getByRole('button',{name:'Enviar a la revista'}).click()
+    await page.getByText('Gracias. Tu aporte quedó pendiente de revisión.').waitFor()
+  } finally {
+    await browser.close()
+  }
+  await call(editor + '/aportes',401)
+  const {body:[contribution]} = await call(editor + '/aportes',200,{session})
+  assert.equal(contribution.story,'Recuerdo de la plaza.')
+  await call(editor + '/aportes/' + contribution.id + '/revision',200,{session,method:'PUT'})
+  assert.deepEqual((await call(editor + '/aportes',200,{session})).body,[])
+})
