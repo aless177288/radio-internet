@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react'
 import { Content, Status, useAction, useResource } from './panel-resource.jsx'
+import ImagePicker from './MediaImages.jsx'
 import { dateLabel, days, intervalLabel, kinds, timeLabel } from './radio-format.js'
 
 const prefix = 'admin/radio/'
@@ -41,35 +42,69 @@ function Station({ request }) {
   </div>}</Content>
 }
 
+function PresenterForm({ item, request, after }) {
+  const [photos, setPhotos] = useState(item.photoId ? [{ id:item.photoId, alt:item.photoAlt || '' }] : [])
+  const [uploading, setUploading] = useState(false)
+  const [state, save] = useAction(after)
+  function submit(event) {
+    event.preventDefault()
+    if (uploading) return
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    const data = {
+      name:values.name,
+      biography:values.biography,
+      message:values.message,
+      photoId:photos[0]?.id || null,
+      photoAlt:photos[0]?.alt || '',
+    }
+    void save(() => request(prefix + 'locutores' + (item.id ? '/' + item.id : ''),{
+      method:item.id ? 'PUT' : 'POST', data,
+    }))
+  }
+  return <form className="panel-form" onSubmit={submit}>
+    <label>Nombre<input name="name" defaultValue={item.name} maxLength="150" required /></label>
+    <label>Mensaje del locutor<textarea name="message" defaultValue={item.message} rows="3" maxLength="1000"
+      placeholder="Saludo o mensaje breve para la audiencia…" /></label>
+    <label>Biografía<textarea name="biography" defaultValue={item.biography} rows="4" maxLength="3000" /></label>
+    <ImagePicker request={request} endpoint={prefix + 'media'} images={photos} change={setPhotos}
+      multiple={false} updateBusy={setUploading} legend="Foto del locutor" altLabel="Descripción de la foto" />
+    <button disabled={state.busy || uploading}>Guardar locutor</button>
+    <Status state={state} />
+  </form>
+}
+
 function Catalog({ request, kind, canPublish }) {
   const [version, setVersion] = useState(0)
   const [editor, setEditor] = useState(null)
   const program = kind === 'programas'
   const singular = program ? 'programa' : 'locutor'
-  const description = program ? 'description' : 'biography'
   const list = useResource(prefix + kind,request,version)
   const [status, publish] = useAction(() => setVersion(n => n + 1))
   function saved() { setEditor(null); setVersion(n => n + 1) }
   if (editor) return <>
     <button className="secondary" onClick={() => setEditor(null)}>Volver a {kind}</button>
     <h2>{editor.id ? 'Editar ' : 'Nuevo '}{singular}</h2>
-    <DetailForm key={editor.id || 'new'} label={'Guardar ' + singular} after={saved} submit={values =>
+    {program ? <DetailForm key={editor.id || 'new'} label="Guardar programa" after={saved} submit={values =>
       request(prefix + kind + (editor.id ? '/' + editor.id : ''),{
         method:editor.id ? 'PUT' : 'POST', data:{
-          ...values,...(program && { presenterId:values.presenterId === undefined ? editor.presenterId || null : values.presenterId || null }),
+          ...values, presenterId:values.presenterId === undefined ? editor.presenterId || null : values.presenterId || null,
         },
       })}>
       <label>Nombre<input name="name" defaultValue={editor.name} maxLength="150" required /></label>
-      <label>{program ? 'Descripción' : 'Biografía'}<textarea name={description} defaultValue={editor[description]} rows="4" maxLength="3000" /></label>
-      {program && <SelectResource request={request} path="locutores" name="presenterId" label="Locutor"
-        initial={editor.presenterId} placeholder="Sin locutor" />}
-    </DetailForm>
+      <label>Descripción<textarea name="description" defaultValue={editor.description} rows="4" maxLength="3000" /></label>
+      <SelectResource request={request} path="locutores" name="presenterId" label="Locutor"
+        initial={editor.presenterId} placeholder="Sin locutor" />
+    </DetailForm> : <PresenterForm key={editor.id || 'new'} item={editor} request={request} after={saved} />}
   </>
   return <>
     <div className="panel-title"><h2>{program ? 'Programas' : 'Locutores'}</h2><button onClick={() => setEditor({})}>Nuevo {singular}</button></div>
     <Content resource={list}>{items => items.length ? <div className="table-wrap"><table>
-      <thead><tr><th>Nombre</th><th>Publicación</th><th>Acciones</th></tr></thead>
-      <tbody>{items.map(item => <tr key={item.id}><th scope="row">{item.name}</th>
+      <thead><tr><th>Nombre</th>{!program && <th>Mensaje</th>}<th>Publicación</th><th>Acciones</th></tr></thead>
+      <tbody>{items.map(item => <tr key={item.id}><th scope="row"><span className="presenter-cell">
+        {!program && item.photoId && <img className="presenter-thumb" src={`/api/v1/${prefix}media/${item.photoId}`} alt={item.photoAlt || item.name} />}
+        <span>{item.name}</span>
+      </span></th>
+        {!program && <td>{item.message || '—'}</td>}
         <td>{item.published ? 'Publicado' : 'Borrador'}</td><td className="row-actions">
           <button className="secondary" aria-label={'Editar ' + item.name} onClick={() => setEditor(item)}>Editar</button>
           {canPublish && <button className="secondary" disabled={status.busy} onClick={() => publish(() =>

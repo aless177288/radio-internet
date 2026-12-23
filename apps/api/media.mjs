@@ -101,12 +101,18 @@ export function enablePublicMedia(app,pool,storage) {
         (m.scope='magazine' AND (EXISTS (SELECT 1 FROM magazine_cover c WHERE c.media_id=m.id)
           OR EXISTS (SELECT 1 FROM magazine_photos p JOIN magazine_articles a ON a.id=p.article_id
             WHERE p.media_id=m.id AND a.published_at IS NOT NULL)))
-        OR (m.visibility='public' AND (m.scope='printing' OR (m.scope='cycling' AND EXISTS (
-        SELECT 1 FROM cycling_events e WHERE e.published AND e.starts_at > now()
-        AND (e.route_id=m.id OR e.poster_id=m.id OR EXISTS (
-          SELECT 1 FROM event_gallery g WHERE g.event_id=e.id AND g.media_id=m.id
+        OR (m.visibility='public' AND (
+          m.scope='printing'
+          OR (m.scope='radio' AND EXISTS (
+            SELECT 1 FROM radio_presenters p WHERE p.published AND p.photo_id=m.id
+          ))
+          OR (m.scope='cycling' AND EXISTS (
+            SELECT 1 FROM cycling_events e WHERE e.published AND e.starts_at > now()
+            AND (e.route_id=m.id OR e.poster_id=m.id OR EXISTS (
+              SELECT 1 FROM event_gallery g WHERE g.event_id=e.id AND g.media_id=m.id
+            ))
+          ))
         ))
-      ))))
       )
     `,[req.params.id])
     return storage.send(asset,reply)

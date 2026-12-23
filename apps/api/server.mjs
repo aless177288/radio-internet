@@ -31,10 +31,10 @@ app.setErrorHandler((error, request, reply) => {
 })
 const guard = await enableAuth(app, db)
 enableAuthorization(app, db, guard)
-enableRadio(app, db, guard)
-enableChat(app, db, guard)
 const storage = await diskMedia(db)
 enablePublicMedia(app, db, storage)
+await enableRadio(app, db, guard, storage)
+enableChat(app, db, guard)
 await enablePrinting(app, db, guard, storage)
 await enableCycling(app, db, guard, storage)
 await enableMagazine(app, db, guard, storage)
@@ -43,7 +43,7 @@ app.get('/health/live', async () => ({ status: 'ok' }))
 app.get('/health/ready', async (request, reply) => {
   try {
     const { rows } = await db.query('SELECT name FROM schema_migrations ORDER BY id DESC LIMIT 1')
-    if (rows[0]?.name === '1765929600000_chat') return { status: 'ready' }
+    if (rows[0]?.name === '1766016000000_radio_presenter_media') return { status: 'ready' }
     request.log.warn('Expected database migration is missing')
   } catch (error) {
     request.log.warn({ code: error.code }, 'Database readiness check failed')

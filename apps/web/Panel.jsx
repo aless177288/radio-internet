@@ -29,6 +29,7 @@ const actions = {
   'radio.programas.created':'Programa creado', 'radio.programas.updated':'Programa actualizado',
   'radio.programas.publication':'Publicación de programa actualizada', 'radio.locutores.created':'Locutor creado',
   'radio.locutores.updated':'Locutor actualizado', 'radio.locutores.publication':'Publicación de locutor actualizada',
+  'radio.media.uploaded':'Imagen de radio cargada',
   'radio.schedule.created':'Horario creado', 'radio.schedule.revised':'Horario revisado', 'radio.schedule.closed':'Vigencia cerrada',
   'radio.exception.created':'Excepción creada', 'radio.exception.updated':'Excepción actualizada', 'radio.exception.removed':'Excepción eliminada',
   'printing.contact.updated':'Contacto de impresos actualizado', 'printing.media.uploaded':'Imagen de impresos cargada',

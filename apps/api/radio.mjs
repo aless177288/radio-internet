@@ -1,4 +1,5 @@
 import { access } from './auth.mjs'
+import { maxImageBytes } from './media.mjs'
 import { applies, checkExceptions, dayNumber, effective, isoDay, localToday, regularConflict, timeRange, weekday } from './radio-calendar.mjs'
 import { icecastProvider } from './radio-provider.mjs'
 import { audit, failure, fields, securityConfig, transaction, uuid } from './security.mjs'
@@ -61,9 +62,32 @@ async function programs(db, stationId, published = false) {
 }
 async function presenters(db, stationId, published = false) {
   return (await db.query(`
-    SELECT id,name,biography,published FROM radio_presenters WHERE station_id=$1
+    SELECT id,name,biography,message,photo_id AS "photoId",photo_alt AS "photoAlt",published
+    FROM radio_presenters WHERE station_id=$1
     ${published ? 'AND published' : ''} ORDER BY name,id
   `, [stationId])).rows
+}
+
+async function assertPresenterPhoto(db, photoId) {
+  if (!photoId) return
+  const result = await db.query(
+    "SELECT 1 FROM media_assets WHERE scope='radio' AND mime_type='image/webp' AND id=$1",
+    [photoId],
+  )
+  if (!result.rowCount) throw failure(400, 'Selecciona una imagen cargada en Radio.')
+}
+
+async function syncPresenterMedia(db) {
+  await db.query(`
+    WITH published_images AS (
+      SELECT photo_id AS id FROM radio_presenters WHERE published AND photo_id IS NOT NULL
+    ), visibility AS (
+      SELECT m.id, CASE WHEN p.id IS NULL THEN 'private' ELSE 'public' END AS state
+      FROM media_assets m LEFT JOIN published_images p ON p.id=m.id WHERE m.scope='radio'
+    )
+    UPDATE media_assets m SET visibility=v.state FROM visibility v
+    WHERE m.id=v.id AND m.visibility<>v.state
+  `)
 }
 
 async function schedules(db, stationId) {
@@ -89,7 +113,7 @@ async function requireProgram(db, stationId, id) {
   }
 }
 
-export function enableRadio(app, pool, guard) {
+export async function enableRadio(app, pool, guard, storage) {
   const observe = icecastProvider()
   const allowLocalAudio = !securityConfig().secure
   async function metrics(current) {
@@ -180,40 +204,91 @@ export function enableRadio(app, pool, guard) {
     return result
   })
 
-  for (const { path, table, load, textKey, textColumn, hasPresenter } of [
-    { path:'programas', table:'radio_programs',load:programs,textKey:'description',textColumn:'description',hasPresenter:true },
-    { path:'locutores', table:'radio_presenters',load:presenters,textKey:'biography',textColumn:'biography',hasPresenter:false },
-  ]) {
-    app.get(admin + '/' + path, { preHandler:manage }, async () => load(pool,(await station(pool)).id))
-    const body = fields({ name,[textKey]:text(3000),...(hasPresenter && { presenterId:nullable(uuid) }) })
-    async function save(db,current,data,itemId) {
-      if (hasPresenter && data.presenterId && !(await db.query(
-        'SELECT 1 FROM radio_presenters WHERE station_id=$1 AND id=$2',[current.id,data.presenterId]
-      )).rowCount) throw failure(400, 'Selecciona un locutor de la estación.')
-      const args = [current.id,data.name.trim(),data[textKey].trim(),...(hasPresenter ? [data.presenterId] : [])]
-      const extra = hasPresenter ? ',presenter_id' : ''
-      const result = itemId
-        ? await db.query(`UPDATE ${table} SET name=$2,${textColumn}=$3 ${hasPresenter ? ',presenter_id=$4' : ''}
-          WHERE station_id=$1 AND id=$${args.length+1} RETURNING id`, [...args,itemId])
-        : await db.query(`INSERT INTO ${table}(station_id,name,${textColumn}${extra})
-          VALUES ($1,$2,$3${hasPresenter ? ',$4' : ''}) RETURNING id`, args)
-      if (!result.rowCount) throw failure(404, 'Contenido inexistente.')
-      return result.rows[0]
-    }
-    app.post(admin + '/' + path, { preHandler:manage,schema:{ body } }, async (req,reply) =>
-      reply.code(201).send(await write(req,path + '.created',(db,current) => save(db,current,req.body))))
-    app.put(admin + '/' + path + '/:id', { preHandler:manage,schema:{ ...id,body } }, async req =>
-      write(req,path + '.updated',(db,current) => save(db,current,req.body,req.params.id)))
-    app.put(admin + '/' + path + '/:id/publicacion', { preHandler:manage,
-      schema:{ ...id,body:fields({ published:{ type:'boolean' } }) } }, async req =>
-      write(req,path + '.publication',async (db,current,permissions) => {
-        if (!permissions.includes('radio.publish')) throw failure(403, 'Permiso insuficiente.')
-        const result = await db.query(`UPDATE ${table} SET published=$3 WHERE station_id=$1 AND id=$2 RETURNING id`,
-          [current.id,req.params.id,req.body.published])
-        if (!result.rowCount) throw failure(404, 'Contenido inexistente.')
-        return { id:result.rows[0].id, audit:req.body, value:{ status:'ok' } }
-      }))
+  app.get(admin + '/programas', { preHandler:manage }, async () => programs(pool,(await station(pool)).id))
+  const programBody = fields({ name,description:text(3000),presenterId:nullable(uuid) })
+  async function saveProgram(db,current,data,itemId) {
+    if (data.presenterId && !(await db.query(
+      'SELECT 1 FROM radio_presenters WHERE station_id=$1 AND id=$2',[current.id,data.presenterId]
+    )).rowCount) throw failure(400, 'Selecciona un locutor de la estación.')
+    const args = [current.id,data.name.trim(),data.description.trim(),data.presenterId]
+    const result = itemId
+      ? await db.query(`UPDATE radio_programs SET name=$2,description=$3,presenter_id=$4
+        WHERE station_id=$1 AND id=$5 RETURNING id`, [...args,itemId])
+      : await db.query(`INSERT INTO radio_programs(station_id,name,description,presenter_id)
+        VALUES ($1,$2,$3,$4) RETURNING id`, args)
+    if (!result.rowCount) throw failure(404, 'Contenido inexistente.')
+    return result.rows[0]
   }
+  app.post(admin + '/programas', { preHandler:manage,schema:{ body:programBody } }, async (req,reply) =>
+    reply.code(201).send(await write(req,'programas.created',(db,current) => saveProgram(db,current,req.body))))
+  app.put(admin + '/programas/:id', { preHandler:manage,schema:{ ...id,body:programBody } }, async req =>
+    write(req,'programas.updated',(db,current) => saveProgram(db,current,req.body,req.params.id)))
+  app.put(admin + '/programas/:id/publicacion', { preHandler:manage,
+    schema:{ ...id,body:fields({ published:{ type:'boolean' } }) } }, async req =>
+    write(req,'programas.publication',async (db,current,permissions) => {
+      if (!permissions.includes('radio.publish')) throw failure(403, 'Permiso insuficiente.')
+      const result = await db.query('UPDATE radio_programs SET published=$3 WHERE station_id=$1 AND id=$2 RETURNING id',
+        [current.id,req.params.id,req.body.published])
+      if (!result.rowCount) throw failure(404, 'Contenido inexistente.')
+      return { id:result.rows[0].id, audit:req.body, value:{ status:'ok' } }
+    }))
+
+  app.get(admin + '/locutores', { preHandler:manage }, async () => presenters(pool,(await station(pool)).id))
+  const presenterBody = fields({
+    name, biography:text(3000), message:text(1000), photoId:nullable(uuid), photoAlt:text(250),
+  }, ['name','biography'])
+  async function savePresenter(db,current,data,itemId) {
+    const photoId = data.photoId ?? null
+    const photoAlt = (data.photoAlt ?? '').trim()
+    const message = (data.message ?? '').trim()
+    if (photoId && !photoAlt) throw failure(400, 'Describe la foto del locutor.')
+    await assertPresenterPhoto(db, photoId)
+    const args = [current.id,data.name.trim(),data.biography.trim(),message,photoId,photoId ? photoAlt : '']
+    const result = itemId
+      ? await db.query(`UPDATE radio_presenters SET name=$2,biography=$3,message=$4,photo_id=$5,photo_alt=$6
+        WHERE station_id=$1 AND id=$7 RETURNING id`, [...args,itemId])
+      : await db.query(`INSERT INTO radio_presenters(station_id,name,biography,message,photo_id,photo_alt)
+        VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, args)
+    if (!result.rowCount) throw failure(404, 'Contenido inexistente.')
+    await syncPresenterMedia(db)
+    return result.rows[0]
+  }
+  app.post(admin + '/locutores', { preHandler:manage,schema:{ body:presenterBody } }, async (req,reply) =>
+    reply.code(201).send(await write(req,'locutores.created',(db,current) => savePresenter(db,current,req.body))))
+  app.put(admin + '/locutores/:id', { preHandler:manage,schema:{ ...id,body:presenterBody } }, async req =>
+    write(req,'locutores.updated',(db,current) => savePresenter(db,current,req.body,req.params.id)))
+  app.put(admin + '/locutores/:id/publicacion', { preHandler:manage,
+    schema:{ ...id,body:fields({ published:{ type:'boolean' } }) } }, async req =>
+    write(req,'locutores.publication',async (db,current,permissions) => {
+      if (!permissions.includes('radio.publish')) throw failure(403, 'Permiso insuficiente.')
+      const result = await db.query('UPDATE radio_presenters SET published=$3 WHERE station_id=$1 AND id=$2 RETURNING id',
+        [current.id,req.params.id,req.body.published])
+      if (!result.rowCount) throw failure(404, 'Contenido inexistente.')
+      await syncPresenterMedia(db)
+      return { id:result.rows[0].id, audit:req.body, value:{ status:'ok' } }
+    }))
+
+  app.get(admin + '/media/:id', { preHandler:manage,schema:id }, async (req,reply) => {
+    const { rows:[asset] } = await pool.query(
+      "SELECT storage_key,mime_type FROM media_assets WHERE id=$1 AND scope='radio'",
+      [req.params.id],
+    )
+    return storage.send(asset,reply)
+  })
+  await app.register(async uploads => {
+    uploads.addContentTypeParser('application/octet-stream',{ parseAs:'buffer',bodyLimit:maxImageBytes },
+      (_request,body,done) => done(null,body))
+    let processing = 0
+    uploads.post(admin + '/media',{ onRequest:manage,bodyLimit:maxImageBytes,schema:{
+      querystring:fields({ filename:{ ...text(255),minLength:1 } }),
+    } },async (req,reply) => {
+      if (processing >= 2) throw failure(429,'Hay imágenes procesándose. Intenta de nuevo.')
+      processing += 1
+      try {
+        return reply.code(201).send(await storage.upload('radio',req.identity.user.id,req.query.filename,req.body))
+      } finally { processing -= 1 }
+    })
+  })
 
   app.get(admin + '/horarios', { preHandler:manage }, async () =>
     (await schedules(pool,(await station(pool)).id)).map(item => ({
