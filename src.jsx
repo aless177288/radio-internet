@@ -1,3 +1,4 @@
+import Lake from './Lake'
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import services from './catalog.json'
@@ -83,10 +84,11 @@ function App() {
     </div></header>
     <main>
       <section className="hero wrap" id="radio" aria-labelledby="hero-title">
+        <Lake/>
         <div className="hero-content">
           <div className="eyebrow"><span className="dot"/> RADIO POR INTERNET</div>
-          <h1 id="hero-title">Súbele<br/>al <em>radio.</em></h1>
-          <p>Conéctate a SitreRadio y escucha nuestra señal por internet, estés donde estés.</p>
+          <h1 id="hero-title">Música para<br/><em>respirar.</em></h1>
+          <p>Tu pausa del día, en SitreRadio. Escúchanos donde estés, a tu ritmo.</p>
           <button className="primary" onClick={toggle}><span className={playing ? 'pause-icon' : 'play-icon'} aria-hidden="true"/> {playing ? 'Pausar radio' : 'Escuchar radio'}</button>
         </div>
       </section>
@@ -95,12 +97,12 @@ function App() {
         <div className="play-info"><button className="round" onClick={toggle} aria-label={playing ? 'Pausar radio' : 'Reproducir radio'}><span className={playing ? 'pause-icon' : 'play-icon'} aria-hidden="true"/></button>
           <div><strong>SitreRadio</strong><small>{playing ? 'Transmitiendo en vivo' : stream ? 'Radio online' : defaultStatus}</small></div></div>
         <div className={'wave' + (playing ? ' active' : '')} aria-hidden="true">{bars.map((height,i) => <i key={i} style={{height:height*.64,animationDelay:(i%9)*-0.09+'s'}}/>)}</div>
-        <label className="volume"><span aria-hidden="true">◖))</span><input aria-label="Volumen" type="range" min="0" max="1" step=".01" value={volume} onChange={e => setVolume(Number(e.target.value))}/></label>
+        <label className="volume"><span aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg></span><input aria-label="Volumen" type="range" min="0" max="1" step=".01" value={volume} onChange={e => setVolume(Number(e.target.value))}/></label>
         <p className="feedback" role="status">{feedback}</p>
       </section>
       <section className="printing wrap" id="impresos" aria-labelledby="print-title">
         <div className="print-feature">
-          <div className="print-photo" role="img" aria-label="Muestras de papelería y publicidad impresa en tonos violeta y lima"/>
+          <div className="print-photo" role="img" aria-label="Muestras de papelería y publicidad impresa en tonos azules"/>
           <div className="print-text">
             <div className="eyebrow"><span className="dot"/> AGENCIA DE IMPRESOS</div>
             <h2 id="print-title">Publicidad<br/><em>que se ve.</em></h2>
