@@ -98,12 +98,18 @@ export function enablePublicMedia(app,pool,storage) {
   app.get('/api/v1/media/:id',{ schema:{ params:fields({ id:uuid }) } },async (req,reply) => {
     const { rows:[asset] } = await pool.query(`
       SELECT m.storage_key,m.mime_type FROM media_assets m WHERE m.id=$1 AND m.visibility='public'
-      AND (m.scope='printing' OR (m.scope='cycling' AND EXISTS (
-        SELECT 1 FROM cycling_events e WHERE e.published AND e.starts_at > now()
-        AND (e.route_id=m.id OR e.poster_id=m.id OR EXISTS (
-          SELECT 1 FROM event_gallery g WHERE g.event_id=e.id AND g.media_id=m.id
+      AND (
+        m.scope='printing'
+        OR (m.scope='radio' AND EXISTS (
+          SELECT 1 FROM radio_presenters p WHERE p.published AND p.photo_id=m.id
         ))
-      )))
+        OR (m.scope='cycling' AND EXISTS (
+          SELECT 1 FROM cycling_events e WHERE e.published AND e.starts_at > now()
+          AND (e.route_id=m.id OR e.poster_id=m.id OR EXISTS (
+            SELECT 1 FROM event_gallery g WHERE g.event_id=e.id AND g.media_id=m.id
+          ))
+        ))
+      )
     `,[req.params.id])
     return storage.send(asset,reply)
   })

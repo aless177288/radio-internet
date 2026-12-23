@@ -65,6 +65,8 @@
 .admin-content > button.secondary { margin-bottom: .75rem; }
 .pager { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: 1rem; }
 .admin [role="alert"] { color: #ffb4c4; }
+.presenter-cell { display: inline-flex; align-items: center; gap: .6rem; }
+.presenter-thumb { width: 2.5rem; height: 2.5rem; border-radius: .4rem; object-fit: cover; flex-shrink: 0; border: 1px solid #52445e; }
 
 @media (max-width: 42rem) {
   .admin-layout { grid-template-columns: minmax(0, 1fr); gap: .75rem; }

@@ -619,11 +619,23 @@ function StudioPresentersSection() {
 
       <div className="radio-studio-list">
         <Content resource={entries}>{items => items.length ? <div className="radio-directory radio-directory--presenters">
-          {items.map(item => <article className="radio-entry radio-entry--glass" key={item.id}>
-            <div className="radio-entry-head">
-              <h3>{item.name}</h3>
+          {items.map(item => <article className={'radio-entry radio-entry--glass radio-presenter-card' + (item.photoId ? ' has-photo' : '')} key={item.id}>
+            {item.photoId && <div className="radio-presenter-media">
+              <img
+                src={`/api/v1/media/${item.photoId}`}
+                alt={item.photoAlt || `Foto de ${item.name}`}
+                loading="lazy"
+              />
+            </div>}
+            <div className="radio-presenter-body">
+              <div className="radio-entry-head">
+                <h3>{item.name}</h3>
+              </div>
+              {item.message && <blockquote className="radio-presenter-message">
+                <p>{item.message}</p>
+              </blockquote>}
+              {item.biography && <p className="radio-entry-copy">{item.biography}</p>}
             </div>
-            {item.biography && <p className="radio-entry-copy">{item.biography}</p>}
           </article>)}
         </div> : <p className="radio-empty">Aún no hay locutores publicados.</p>}</Content>
       </div>

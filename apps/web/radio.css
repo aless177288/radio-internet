@@ -1008,6 +1008,51 @@
   border-color: var(--color-rule-strong);
 }
 
+.radio-presenter-card.has-photo {
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-lg);
+}
+
+.radio-presenter-media {
+  width: 7.5rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-well);
+  overflow: hidden;
+  border: var(--rule-hair) solid var(--color-rule-strong);
+  background: var(--color-paper-2);
+}
+
+.radio-presenter-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.radio-presenter-body {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.radio-presenter-message {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 var(--radius-tag) var(--radius-tag) 0;
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-style: italic;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+.radio-presenter-message p {
+  margin: 0;
+}
+
 /* ==========================================================================
    Live Shoutouts Wall
    ========================================================================== */
@@ -1275,6 +1320,14 @@
 @media (max-width: 34rem) {
   .deck-channels {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radio-presenter-card.has-photo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radio-presenter-media {
+    width: 6.5rem;
   }
 }
 
